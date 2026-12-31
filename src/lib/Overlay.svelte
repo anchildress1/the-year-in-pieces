@@ -56,7 +56,9 @@
     margin-bottom: 1.3em;
   }
   header p {
-    font: 1.05rem/1.35 Georgia;
+    font:
+      1.05rem/1.35 Georgia,
+      serif;
     margin: 0.5rem 0 1rem;
   }
   header button {
