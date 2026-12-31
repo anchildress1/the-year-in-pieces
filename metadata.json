@@ -1,0 +1,42 @@
+{
+  "cli_version": "0.14.1",
+  "checkpoint_id": "01MB6XKVA447VE2VMKJ5YAF0ZH",
+  "strategy": "manual-commit",
+  "branch": "chore/repo-setup",
+  "checkpoints_count": 1,
+  "files_touched": [
+    ".experiment/handoff.md",
+    "AGENTS.md",
+    "package.json"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 22,
+    "cache_creation_tokens": 36308,
+    "cache_read_tokens": 3140112,
+    "output_tokens": 8444,
+    "api_call_count": 9
+  },
+  "redaction": {
+    "replacements": 411,
+    "layers": {
+      "betterleaks": 4,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 48,
+      "credentialed_uri": 0,
+      "entropy": 262,
+      "key_context": 324,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
