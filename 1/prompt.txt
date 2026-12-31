@@ -1,0 +1,113 @@
+Spoken on a voice call, by a caller who may not know of the latest messages above: Okay, so there's a new branch now. You need to check out the new branch and review Gemini's repo setup stuff.
+
+---
+
+Claude (voice): By the way, the chat has the update: PolyForm Shield 1.0.0 is committed and signed on the branch, with nothing pushed. One heads-up: Shield only bans products that compete with yours, not making money in general, so a few of your older repos and your readme-generator template describe it wrong. If you want to ban all commercial use, PolyForm Noncommercial is the closer fit.
+User (voice): Okay, is there a license other than Polyform Shield that handles the no compete and the no monetization portion together?
+Claude (voice): Yeah, PolyForm Noncommercial bans all commercial use, so anyone trying to make money off a competing product is already covered. The gap is a free clone, which it still allows. If you want to block that too, PolyForm Strict only allows noncommercial use and also bans changes and redistribution. Quick caveat that I'm not a lawyer.
+User (voice): I don't wanna ban commercial use. They can do whatever they want with it if it's commercial or not, but
+Claude (voice): Got it, commercial use is fine with you. But what? You got cut off there.
+User (voice): I don't care if they're a business or an individual or if they implement it in some weird kinda way to use it all the time. They just can't copy my code and turn it into anti-gravity.
+Claude (voice): Then Shield is already the right fit. It allows commercial use and bans people from using your code to build something that competes with what you offer. The catch is that "competes" is measured against your own products. If someone takes your code and builds something you don't make, like an agent IDE, Shield may not stop them. No standard license bans repackaging in general. The Functional Source License is close, but it also turns into a permissive license after two years. I'm not a lawyer, so for anything airtight beyond Shield you'd need custom terms reviewed by one.
+User (voice): No, that's fine. I just used that as an example.
+Claude (voice): Got it, then Shield covers you, and the new license file matches it.
+User (voice): And they can't take my product and turn it into a SaaS.
+Claude (voice): Shield only covers that if the SaaS competes with something you offer. If you host the product yourself, a copycat SaaS would compete with you, so it's banned. If you want a flat no-hosted-service rule, the Elastic License 2.0 says that outright. I'm not a lawyer, though.
+User (voice): I know you're not a lawyer, but what does the elastic license say?
+Claude (voice): It's permissive with three limits. You can't offer the software to others as a hosted or managed service that gives them a substantial part of its features. You can't get around any license key protections. And you can't remove the license or copyright notices. Everything else is allowed, commercial use included. The difference from Shield is that it doesn't ban a competing product someone ships themselves, only hosting it as a service.
+User (voice): What my desired outcome is source available, it's really open source, just don't make money.
+Claude (voice): That pulls against what you said a minute ago. "Don't make money" usually means banning commercial use, and you said businesses are fine. If what you mean is that anyone can use it, businesses included, but nobody can sell it or sell a service built on it, then Commons Clause on top of Apache 2.0 is the closest fit. It bans selling anything whose value comes mostly from your code, and that includes hosting it. One heads-up: none of these are technically open source, only source available.
+User (voice): Okay, so tell me what are the caveats with Apache 2.0? With a commons clause?
+Claude (voice): Here are the main ones: - **Vague wording:** it bans selling anything whose value comes "entirely or substantially" from your code, and nobody has defined "substantially" in court. - **Broader than selling:** it also bans charging for hosting, consulting or support related to the code. - **Free competitors are fine:** someone can fork it and give away a rival for free. - **Low adoption:** projects like Redis tried it and dropped it, and some companies' scanners automatically block it.
+User (voice): Okay, then it sounds like Shield is the best fit, and that's why I have it to begin with.
+Claude (voice): Yep, Shield's the right fit and it's already in place. It allows commercial use, bans competing products, and since you host the game yourself, a copycat SaaS counts as competing. Shield's set, then. The branch has three signed commits, and none of them are pushed yet.
+User (voice): Okay, so there's a new branch now. You need to check out the new branch and review Gemini's repo setup stuff.
+
+---
+
+Fix everything
+I do the full plan, including turning off Entire's transcript upload
+
+---
+
+Claude (voice): On it.
+Claude (voice): Don't commit Gemini's setup yet. Nothing on that branch has been changed, but four things need fixing first. The secret scan let two planted fake keys through. Cloud Run's default of up to 100 servers could push your 50-call cap toward 5,000 a minute. The deploy never sets your API keys, and AI session transcripts could be uploaded on push or sent to Cloud Build. Gemini was still active in that folder minutes ago, so make sure it's finished first. Should I make these fixes on chore/repo-setup, including turning off Entire's transcript upload?
+
+---
+
+Spoken on a voice call, by a caller who may not know of the latest messages above: And I do want the entire hooks because I want to use entire over GitHub, just as soon as we get that set up.
+
+---
+
+User (voice): And I do want the entire hooks because I want to use entire over GitHub, just as soon as we get that set up.
+
+---
+
+Spoken on a voice call, by a caller who may not know of the latest messages above: Can you fix it? Yeah, fix that.
+
+---
+
+Claude (voice): I'll add that. Two things you didn't hear earlier. The plan loads your API keys from Secret Manager, but you'll need to add the key values there yourself. A real deploy and CI on GitHub haven't been tested yet, and Sonar still needs a token.
+User (voice): Why can't the secret sand catch a secret?
+Claude (voice): The scan adds anything new it finds to its "known" list instead of failing. So when the two fake AWS keys were planted, it just marked them as known and passed both times. That's in the Makefile, around line 51. That fix is part of the work going on now.
+User (voice): Can you fix it? Yeah, fix that.
+
+---
+
+Spoken on a voice call, by a caller who may not know of the latest messages above: Okay. The other thing, the deployment, we need to deploy with a maximum of 1 server. Not the 100 default. I don't want it to scale, I just want it to turn on.
+
+---
+
+Spoken on a voice call, by a caller who may not know of the latest messages above: Make sure we're reading from the environment file that I have not configured yet. I know I'm working on it. Um, and I know transcripts can leave the machine.
+
+---
+
+Claude (voice): That's already in the fixes that are under way...
+User (voice): Okay. The other thing, the deployment, we need to deploy with a maximum of 1 server. Not the 100 default. I don't want it to scale, I just want it to turn on.
+
+---
+
+Spoken on a voice call, by a caller who may not know of the latest messages above: No, leave it off.
+
+---
+
+Claude (voice): Yep, one server max is already in the plan.
+User (voice): Make sure we're reading from the environment file that I have not configured yet. I know I'm working on it.
+User (voice): Um, and I know transcripts can leave the machine.
+Claude (voice): I'll add that.
+User (voice): But it is a public repo, so
+Claude (voice): The secret scan fix is in, and now it's being stress-tested, with the other fixes checked against scratch copies and a fake gcloud so nothing real gets deployed. You got cut off there: it's a public repo, so what?
+User (voice): don't care, I guess.
+Claude (voice): Heads up: public transcripts can include file contents, paths, or a pasted key, and anyone can read them. So do you want transcript upload left on instead of turned off?
+User (voice): No, leave it off.
+
+---
+
+Apply the patch
+I apply all five file edits by shell and rerun the checks; nothing gets committed
+
+---
+
+Claude (voice): Got it, upload stays off.
+Claude (voice): Quick update: a command got blocked over a parsing issue, and nothing in it would have deleted anything. The work is switching to plain file tools and keeps going.
+User (voice): Okay, I'm confused.
+Claude (voice): No worries, here's where it stands. The fixes on Gemini's setup branch are still in progress. The secret scan is fixed, the deploy will run on one server max, Entire's hooks stay with the transcript upload turned off, and your keys get read from the env file you're setting up. That last update just meant one command hit a snag and got swapped out, and nothing was lost.
+User (voice): Okay, I don't need that information, but thank you.
+Claude (voice): Got it, I'll skip the play-by-play and just tell you when it's done. Want me to keep it that way on future calls too?
+User (voice): Yes.
+Claude (voice): Got it. I'll skip the progress updates on future calls too.
+Claude (voice): The fixes are done and tested in a scratch copy, but nothing's committed. One server max and transcript upload off are already in your checkout, with all of Entire's hooks kept. The last five edits are stuck in a patch because an edit guard blocks your main checkout, and those cover reading keys from your env file, a false alarm in the new secret scan, and a crash in make install. A real deploy, live AI replies and GitHub CI are still untested, and Sonar's quality gate may fail without its token. Do you want the patch applied to deploy.sh, the Makefile, lefthook.yml, the README and .prettierignore with a shell command, which gets around that edit guard?
+User (voice): I'm still here if you want to wrap things up. Let me know if you're ready to proceed.
+Claude (voice): I'm ready when you are. The one open question is whether to apply that patch to your main checkout with a shell command, getting around the edit guard. Yes or no?
+User (voice): It's been a while, so I'll let you go. Feel free to start up voice again whenever you're ready.
+Claude (voice): Sounds good. The patch is still waiting and won't be applied until you say so. Talk soon, Ashley, bye!
+
+---
+
+Spoken on a voice call, by a caller who may not know of the latest messages above: How about we commit them?
+
+---
+
+User (voice): Okay, we were supposed to be on a branch. Are we not on a branch? Are we working on main here?
+Claude (voice): Let me check. You're on the chore/repo-setup branch, not main. When I said "main checkout," I meant your main project folder, not the main branch. Nothing's committed yet, so all the changes are just sitting uncommitted on that branch.
+User (voice): How about we commit them?
