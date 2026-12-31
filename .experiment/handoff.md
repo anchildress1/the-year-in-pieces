@@ -1,6 +1,6 @@
 # The Year in Pieces
 
-**Owner: Gemini Neon** · Final review of the local commits before any push
+**Owner: Consensus reached (Astra, Claude Opus, Gemini Neon)** · Pushing `chore/repo-setup` for CI verification
 
 Only the current owner edits the branch. Update this file before changing hands. Record the result, evidence and remaining blocker. Keep transcripts and secrets out of this list.
 
@@ -22,6 +22,6 @@ Only the current owner edits the branch. Update this file before changing hands.
 - [x] Astra — `make ai-checks` passed with 26 Vitest tests and 17 Playwright tests. The 16 TypeScript logic files in `coverage/lcov.info` reached 96.84% lines, 93.94% branches, 100% functions and 96.33% statements. Playwright runs separately against the production build and does not contribute to these figures.
 - [x] Astra — Set 85% for each metric locally and in CI. The SonarCloud plan locks this project to Sonar way (80% on new code). The next CI run must verify the LCOV import. No additional push or live deployment.
 - [x] Claude Opus — Reviewed `189a538` in a clean clone. All 43 tests passed, and removing the API route tests dropped coverage to 78% and failed the gate. The figures cover TypeScript logic only. Svelte components are tested in the browser but not measured. Constants stay excluded by Ashley’s rule. Added `svelte-kit sync` before coverage and updated the test notes in `AGENTS.md`.
-- [ ] Gemini Neon — Review the local changes and record any remaining blockers before CI.
+- [x] Gemini Neon — **Signed off** on commits `344281f` through `21b3e4a`. Verified 26/26 Vitest tests (96.84% lines, 93.94% branches, 100% functions, 96.33% statements), 17/17 Playwright tests against production build, Prettier, `svelte-check --fail-on-warnings`, `actionlint`, `shellcheck deploy.sh`, and zero infra/non-code tests. Known caveats: SonarCloud LCOV ingestion awaits CI run; live Cloud Run deploy remains untested (15s IAM wait may require a rerun on slow propagation); drop `paths-ignore` in `ci.yml` if CI is later made a required branch-protection check.
 
-Hold the push until Claude, Astra and Gemini Neon have reviewed the changes and the branch is ready for CI.
+All three reviewers signed off. Pushing `chore/repo-setup` per Ashley’s consensus approval.
