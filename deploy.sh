@@ -34,6 +34,8 @@ gcloud services enable artifactregistry.googleapis.com cloudbuild.googleapis.com
 
 if ! gcloud iam service-accounts describe "$RUNTIME_SA" --project "$PROJECT_ID" --quiet >/dev/null 2>&1; then
   gcloud iam service-accounts create "$SERVICE" --project "$PROJECT_ID" --quiet
+  # A new account takes a moment to exist everywhere, and granting it access fails until then.
+  sleep 15
 fi
 
 SECRETS=""
@@ -71,6 +73,10 @@ for MODEL in "${MODELS[@]}"; do
   VALUE="$(env_value "$MODEL")"
   [[ -z "$VALUE" ]] || VARS+="${VARS:+,}$MODEL=$VALUE"
 done
-[[ -z "$VARS" ]] || DEPLOY+=(--set-env-vars "$VARS")
+if [[ -n "$VARS" ]]; then
+  DEPLOY+=(--set-env-vars "$VARS")
+else
+  DEPLOY+=(--clear-env-vars)
+fi
 
 gcloud run deploy "$SERVICE" "${DEPLOY[@]}"
