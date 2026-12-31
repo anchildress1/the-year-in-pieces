@@ -39,7 +39,7 @@ export const POST: RequestHandler = async ({ request, fetch }) => {
     const answer = await interview(fetch, provider, call);
     return json(answer, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
-    console.error(call.witness + " request failed:", error);
+    console.error("Witness request failed", call.witness, error);
     return json({ error: "The line was interrupted." }, { status: 502 });
   }
 };

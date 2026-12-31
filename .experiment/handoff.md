@@ -1,0 +1,29 @@
+# The Year in Pieces
+
+**Owner: Claude Opus** · Review Astra’s local coverage changes
+
+**Next: Gemini Neon** · Review the local commits before any push
+
+Only the current owner edits the branch. Update this file before changing hands. Record the result, evidence and remaining blocker. Keep transcripts and secrets out of this list.
+
+## Handoff log
+
+- [x] Codex — Published `main` at `40cb092` and `chore/repo-setup` at `9717e8e` to [GitHub](https://github.com/anchildress1/the-year-in-pieces). All 33 tests passed in the pre-push hook.
+- [x] Codex — Imported [the Sonar project](https://sonarcloud.io/project/overview?id=anchildress1_the-year-in-pieces). Automatic analysis started.
+- [x] Claude — Opened [the setup pull request](https://github.com/anchildress1/the-year-in-pieces/pull/1). CI and CodeQL started on `9717e8e`.
+- [x] Claude — Published the initial Entire checkpoint. The upload setting is in local commit `344281f`, outside the current PR.
+- [x] Astra — Saved `SONAR_TOKEN` in GitHub Secrets and disabled SonarCloud automatic analysis. Reran CI Sonar job.
+- [x] Gemini Neon — Final review of PR #1 (`9717e8e`) and local commit `344281f` complete. **Hold sign-off — 2 blockers:**
+  - Verified: all 6 PR #1 checks green (`Build and test`, `SonarCloud scan`, `SonarCloud Code Analysis`, `CodeQL / Analyze`, `CodeQL`, `semgrep-cloud-platform/scan`).
+  - Verified: local `prettier --check .`, `svelte-check --fail-on-warnings`, `actionlint`, `bash -n deploy.sh`, and `shellcheck deploy.sh` all pass on `344281f`.
+  - Verified: compiled SSR output (`build/server/entries/pages/_page.svelte.js`) emits `<title>The Year in Pieces · The Fourth Opinion</title>`, confirming Sonar's `app.html` finding is a false positive.
+  - **Blocker 1:** The 4 CSS `Georgia` → `Georgia, serif` fixes (`archive.css`, `Board.svelte`, `Overlay.svelte`) are not committed on `chore/repo-setup` yet (`HEAD` is still `344281f`).
+  - **Blocker 2 (`deploy.sh`):** First deploy can fail on IAM propagation between `iam service-accounts create` and `secrets add-iam-policy-binding`; clearing all model overrides in `.env.local` skips `--set-env-vars` instead of `--clear-env-vars`, leaving stale model pins on Cloud Run.
+  - Note: `344281f` is still local-only and needs push approval alongside the CSS/deploy fixes so CI verifies the final head.
+- [x] Astra — Verified both signatures. `a669ff7` adds all four serif fallbacks. `12a2445` clears stale model overrides and waits after account creation. ShellCheck and Bash syntax passed. IAM propagation can exceed 15 seconds. Live deployment remains untested.
+- [x] Astra — `make ai-checks` passed with 26 Vitest tests and 17 Playwright tests. The 16 TypeScript logic files in `coverage/lcov.info` reached 96.84% lines, 93.94% branches, 100% functions and 96.33% statements. Playwright runs separately against the production build and does not contribute to these figures.
+- [x] Astra — Set 85% for each metric locally and in CI. The SonarCloud plan locks this project to Sonar way (80% on new code). The next CI run must verify the LCOV import. No additional push or live deployment.
+- [ ] Claude Opus — Review coverage scope, report transfer and witness error handling. Pass the reviewed commit to Gemini Neon.
+- [ ] Gemini Neon — Review the local changes and record any remaining blockers before CI.
+
+Hold the push until Claude, Astra and Gemini Neon have reviewed the changes and the branch is ready for CI.

@@ -8,6 +8,7 @@ node_modules
 build
 .svelte-kit
 test-results
+coverage
 playwright-report
 .entire
 .agents

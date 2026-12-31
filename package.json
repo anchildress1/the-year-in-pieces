@@ -14,7 +14,8 @@
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
     "format": "prettier --write .",
     "lint": "prettier --check .",
-    "test": "pnpm run build && playwright test",
+    "coverage": "vitest run --coverage",
+    "test": "pnpm run coverage && pnpm run build && playwright test",
     "start": "HOST=${HOST:-127.0.0.1} node --env-file-if-exists=.env.local build"
   },
   "dependencies": {
@@ -32,13 +33,15 @@
     "@sveltejs/vite-plugin-svelte": "7.4.0",
     "@types/node": "24.19.5",
     "@types/three": "0.188.0",
+    "@vitest/coverage-v8": "5.1.2",
     "commitlint-plugin-rai": "1.0.4",
     "lefthook": "2.3.3",
     "prettier": "3.10.3",
     "prettier-plugin-svelte": "4.2.0",
     "svelte-check": "4.8.2",
     "typescript": "6.0.3",
-    "vite": "8.4.6"
+    "vite": "8.4.6",
+    "vitest": "5.1.2"
   },
   "packageManager": "pnpm@12.18.0"
 }

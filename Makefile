@@ -1,4 +1,4 @@
-.PHONY: install dev format format-check typecheck build test actionlint secret-scan ai-checks deploy clean
+.PHONY: install dev format format-check typecheck build coverage test actionlint secret-scan ai-checks deploy clean
 
 install:
 	pnpm install --frozen-lockfile --ignore-scripts
@@ -19,6 +19,9 @@ typecheck:
 build:
 	pnpm run build
 
+coverage:
+	pnpm run coverage
+
 test:
 	pnpm test
 
@@ -35,4 +38,4 @@ deploy:
 	./deploy.sh
 
 clean:
-	rm -rf node_modules build .svelte-kit test-results playwright-report
+	rm -rf node_modules build .svelte-kit test-results playwright-report coverage

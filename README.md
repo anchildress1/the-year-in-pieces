@@ -60,7 +60,7 @@ The decisions come from project records. The rooms, props, witness dialogue and 
 - **Framework:** Svelte 5 and SvelteKit 3
 - **3D:** Three.js with Threlte
 - **Runtime:** Node.js 24 or newer
-- **Tooling:** Vite, Playwright, Prettier and svelte-check
+- **Tooling:** Vite, Vitest, Playwright, Prettier and svelte-check
 
 ---
 
@@ -117,7 +117,9 @@ Run the checks:
 make ai-checks
 ```
 
-`make test` builds the Node app and runs Playwright against the production server. To run that build yourself:
+`make coverage` runs the Vitest logic tests in `tests/**/*.test.ts`. It measures `src/**/*.ts`, including untested modules and API handlers. Environment configuration, type declarations, `*.constants.ts` files and literal data declarations are excluded. Each of lines, branches, functions and statements must reach 85% across the measured files. CI passes `coverage/lcov.info` to SonarCloud.
+
+`make test` runs that check, builds the Node app and runs `tests/**/*.spec.ts` with Playwright against the production server. Browser tests cover the Svelte UI separately. To run that build yourself:
 
 ```sh
 pnpm start
