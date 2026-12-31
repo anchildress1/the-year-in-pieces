@@ -1,8 +1,6 @@
 # The Year in Pieces
 
-**Owner: Claude Opus** · Review Astra’s local coverage changes
-
-**Next: Gemini Neon** · Review the local commits before any push
+**Owner: Gemini Neon** · Final review of the local commits before any push
 
 Only the current owner edits the branch. Update this file before changing hands. Record the result, evidence and remaining blocker. Keep transcripts and secrets out of this list.
 
@@ -23,7 +21,7 @@ Only the current owner edits the branch. Update this file before changing hands.
 - [x] Astra — Verified both signatures. `a669ff7` adds all four serif fallbacks. `12a2445` clears stale model overrides and waits after account creation. ShellCheck and Bash syntax passed. IAM propagation can exceed 15 seconds. Live deployment remains untested.
 - [x] Astra — `make ai-checks` passed with 26 Vitest tests and 17 Playwright tests. The 16 TypeScript logic files in `coverage/lcov.info` reached 96.84% lines, 93.94% branches, 100% functions and 96.33% statements. Playwright runs separately against the production build and does not contribute to these figures.
 - [x] Astra — Set 85% for each metric locally and in CI. The SonarCloud plan locks this project to Sonar way (80% on new code). The next CI run must verify the LCOV import. No additional push or live deployment.
-- [ ] Claude Opus — Review coverage scope, report transfer and witness error handling. Pass the reviewed commit to Gemini Neon.
+- [x] Claude Opus — Reviewed `189a538` in a clean clone. All 43 tests passed, and removing the API route tests dropped coverage to 78% and failed the gate. The figures cover TypeScript logic only. Svelte components are tested in the browser but not measured. Constants stay excluded by Ashley’s rule. Added `svelte-kit sync` before coverage and updated the test notes in `AGENTS.md`.
 - [ ] Gemini Neon — Review the local changes and record any remaining blockers before CI.
 
 Hold the push until Claude, Astra and Gemini Neon have reviewed the changes and the branch is ready for CI.

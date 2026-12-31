@@ -12,7 +12,7 @@ Treat this file as the canonical instruction source for `the-year-in-pieces`. If
 
 - SvelteKit 3 + Svelte 5 + Three.js (`@threlte/core`, `@threlte/extras`) + `@sveltejs/adapter-node`
 - Node `>= 24`, ESM only, `pnpm` (`pnpm-lock.yaml`)
-- Tests: Playwright against the production Node build (`pnpm test`)
+- Tests: Vitest for TypeScript logic (`tests/**/*.test.ts`, 85% coverage gate, constants excluded); Playwright against the production Node build (`tests/**/*.spec.ts`)
 
 ## Validation
 

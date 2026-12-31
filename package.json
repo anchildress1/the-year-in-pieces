@@ -14,7 +14,7 @@
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
     "format": "prettier --write .",
     "lint": "prettier --check .",
-    "coverage": "vitest run --coverage",
+    "coverage": "svelte-kit sync && vitest run --coverage",
     "test": "pnpm run coverage && pnpm run build && playwright test",
     "start": "HOST=${HOST:-127.0.0.1} node --env-file-if-exists=.env.local build"
   },
