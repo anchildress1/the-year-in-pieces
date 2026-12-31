@@ -62,7 +62,7 @@ DEPLOY=(
   --project "$PROJECT_ID"
   --service-account "$RUNTIME_SA"
   --set-secrets "$SECRETS"
-  --max-instances 1
+  --max 1
   --allow-unauthenticated
   --cpu-boost
   --port 8080
