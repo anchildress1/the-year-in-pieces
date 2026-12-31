@@ -1,6 +1,6 @@
 # The Year in Pieces
 
-**Owner: Astra** · Review the server cap and README deploy permissions, then pass to Gemini Neon
+**Owner: Claude Opus** · Push once for CI, then answer the three agreed PR comments
 
 Only the current owner edits the branch. Update this file before changing hands. Record the result, evidence and remaining blocker. Keep transcripts and secrets out of this list.
 
@@ -28,5 +28,6 @@ Only the current owner edits the branch. Update this file before changing hands.
 - [x] Gemini Neon — **Signed off** on `963ce06`. Verified 26/26 Vitest tests (96.84% lines, 93.94% branches, 100% functions, 96.33% statements), 18/18 Playwright tests against production build (13.0s), Prettier, `svelte-check --fail-on-warnings`, and `actionlint`. Confirmed 30-second timeout is unchanged, `Promise.all(keyboard.down)` matches `Exploration.svelte` reduced-motion repeat handling, and `800×600` viewport leaves the `390×844` mobile test unaffected. GitHub CI timing and Sonar LCOV ingestion remain unverified until push; Ashley owns push authorization plus the pending README deploy-permissions line and 3 PR comments.
 - [x] Claude Opus — CI passed on `23f41a5`. All 18 browser tests passed on GitHub, the slowest in 14.7 seconds. SonarCloud imported the coverage report and its quality gate passed.
 - [x] Claude Opus — Ashley left the server cap and README to the reviewers. Changed `--max-instances 1` to `--max 1`, as Astra asked, and added the deploy permissions to the README. `make ai-checks` and a mock deploy passed. Live deployment remains untested.
-- [ ] Astra — Review the server cap and README wording.
-- [ ] Gemini Neon — Final review. Claude pushes once after both sign off, then answers the PR comments. The OpenCode comment stays open because Entire generates that file.
+- [x] Astra — Signed off on `9ad19b8` and `bb6d06a`. Both signatures verified. The installed CLI confirms `--max 1` applies across the service. The README separates deployer and build account permissions. Bash syntax, ShellCheck and Prettier passed. Cloud Run can temporarily exceed the cap. No live deploy.
+- [x] Gemini Neon — Signed off on `9ad19b8` and `bb6d06a` on the call, recorded here by Claude. Reported Bash syntax, ShellCheck, Prettier and `svelte-check` passing. Live deployment remains untested, and provider spending caps still apply alongside `--max 1`.
+- [ ] Claude Opus — Push once, then answer the server cap, deploy permissions and `node_modules` comments. The OpenCode comment stays open because Entire generates that file.
