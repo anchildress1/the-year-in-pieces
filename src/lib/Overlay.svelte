@@ -10,7 +10,14 @@
   onMount(() => dialog.showModal());
 </script>
 
-<dialog bind:this={dialog} aria-label={title} oncancel={close}>
+<dialog
+  bind:this={dialog}
+  aria-label={title}
+  oncancel={(event) => {
+    event.preventDefault();
+    close();
+  }}
+>
   <header>
     <div>
       <small>{title}</small>

@@ -12,8 +12,8 @@
     type Place,
   } from "../lib/case";
   import { charge, clues, type ClueId } from "../lib/clues";
-  import { arrive, nearbyTarget, roomForDoor } from "../lib/exploration";
-  import { roomNames, type RoomName } from "../lib/mansion";
+  import { arrive, nearbyTarget } from "../lib/exploration";
+  import { doorDestination, roomNames, type RoomName } from "../lib/mansion";
   import { caretakerCue, type CaretakerTurn } from "../lib/caretaker";
   import { newInterviews } from "../lib/interviews";
   import Exploration from "../lib/Exploration.svelte";
@@ -32,6 +32,7 @@
   let notice = $state("");
   let ready = $state(false);
   let shared = $state(false);
+  let storageAvailable = $state(true);
   let interviews = $state(newInterviews());
   let history = $state<CaretakerTurn[]>([]);
   let voice = $state(false);
@@ -58,22 +59,27 @@
           localStorage.getItem("workshop:spotify") ?? "",
         )?.url;
       } catch {
+        storageAvailable = false;
         notice = "Local saves are unavailable in this browser.";
       }
       if (game.closing) travel("attic");
-      if (params.has("case-v1"))
-        notice = "Invalid case link. You’re in your own investigation.";
+      if (params.has("case-v1")) {
+        notice = storageAvailable
+          ? "Invalid case link. You’re in your own investigation."
+          : "Invalid case link. Local saves are unavailable in this browser.";
+      }
     }
     ready = true;
     return () => window.speechSynthesis?.cancel();
   });
   $effect(() => {
-    if (!ready || shared) return;
+    if (!ready || shared || !storageAvailable) return;
     try {
       localStorage.setItem(saveKey, JSON.stringify(game));
       if (record) localStorage.setItem("workshop:spotify", record);
       else localStorage.removeItem("workshop:spotify");
     } catch {
+      storageAvailable = false;
       notice = "Local saves are unavailable. Keep this tab open.";
     }
   });
@@ -96,7 +102,7 @@
   }
   function interact(id: string) {
     notice = "";
-    const destination = roomForDoor(id);
+    const destination = doorDestination(id);
     if (destination === "attic" && !game.closing) {
       notice =
         "File an exhibit and deliver your verdict at the board to open the attic.";

@@ -26,6 +26,9 @@ test("only a pocket can change sides and sealing closes the ledger", () => {
   expect(placeClue(sealed, "copy", "proof")).toBe(sealed);
   expect(decodeCase(JSON.stringify(sealed))).toEqual(sealed);
   expect(readCase(pocket)).toEqual(pocket);
+  expect(readCase({ entries: [], closing: undefined })).toEqual({
+    entries: [],
+  });
 });
 
 test("malformed links cannot invent clues, duplicate votes or seal without evidence", () => {

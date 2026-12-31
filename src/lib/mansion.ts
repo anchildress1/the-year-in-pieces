@@ -67,19 +67,19 @@ const projectWings: Partial<Record<string, ArchiveWing>> = {
 
 const postWings: [RegExp, ArchiveWing][] = [
   [
-    /gravespeaker|solstice|oracle and the wolf|forged between|the dragon|giving the person|coal mine behind/i,
+    /gravespeaker|oracle and the wolf|forged between|the dragon|giving the person|coal mine behind/i,
     "gallery",
   ],
   [
-    /signing your name|credit did|gh stack|git trailers|nine months|commit chronicles|write to my database/i,
+    /signing your name|credit did|gh stack|nine months|commit chronicles|write to my database/i,
     "control",
   ],
   [
-    /farewell|proper goodbye|what do you do while|years of friendship|recreated management|happen to have/i,
+    /proper goodbye|what do you do while|years of friendship|recreated management|happen to have/i,
     "parlor",
   ],
   [
-    /side quests|i genuinely meant|code review|stopped reviewing|setup is|skills aren’t/i,
+    /side quests|i genuinely meant|stopped reviewing|setup is|skills aren’t/i,
     "cellar",
   ],
 ];

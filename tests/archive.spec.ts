@@ -248,6 +248,16 @@ test("Gemini receives only a valid visit and is optional", async ({
   };
   const valid = await request.post("/api/caretaker", { data });
   expect(valid.status()).toBe(503);
+  const long = await request.post("/api/caretaker", {
+    data: {
+      ...data,
+      history: Array.from({ length: 6 }, (_, index) => ({
+        role: index % 2 ? "model" : "user",
+        text: "語".repeat(index % 2 ? 1200 : 400),
+      })),
+    },
+  });
+  expect(long.status()).toBe(503);
   const invalid = await request.post("/api/caretaker", {
     data: { ...data, game: { entries: [{ id: "forged", place: "proof" }] } },
   });
@@ -382,4 +392,98 @@ test("live interviews stay separate, including after leaving the telephone", asy
       { question: "Was the test fair?", reply: "We changed the instruction." },
     ],
   });
+});
+
+test("long multilingual interviews keep every turn and reach the server", async ({
+  page,
+}) => {
+  const calls: string[] = [];
+  await page.route("**/api/witness", (route) => {
+    const request = route.request();
+    calls.push(request.postData()!);
+    const claude = request.postDataJSON().witness === "Claude";
+    return route.fulfill({
+      json: {
+        model: "fixture",
+        citation: claude ? "prompts" : "tier",
+        reply: claude ? "語".repeat(1100) : "Check the tier.",
+      },
+    });
+  });
+  await explore(page);
+  await move(page, [
+    ["w", 8],
+    ["a", 12],
+  ]);
+  await useNearby(page, "Enter parlor");
+  await useNearby(page, "Pick up the telephone");
+  const questions = ["一", "二", "三"].map((n) => n.repeat(280));
+  for (const question of questions) {
+    await page.getByLabel("Question for witness").fill(question);
+    await button(page, "Ask Claude").click();
+    await expect(page.getByText("You asked “" + question + "”")).toBeVisible();
+  }
+  await button(page, "Codex").click();
+  await button(page, "Was the test fair?").click();
+  await expect(page.getByText("Check the tier.")).toBeVisible();
+  await button(page, "Claude").click();
+  await button(page, "Challenge Codex · The label").click();
+  await expect.poll(() => calls.length).toBe(5);
+  const body = calls[4];
+  expect(JSON.parse(body)).toMatchObject({
+    witness: "Claude",
+    challenge: { citation: "tier", reply: "Check the tier." },
+    history: questions.map((question) => ({
+      question,
+      reply: "語".repeat(1100),
+    })),
+  });
+  const response = await page.request.post("/api/witness", {
+    data: JSON.parse(body),
+  });
+  expect(response.status()).toBe(503);
+});
+
+test("starting a new case discards a late Caretaker reply", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      "fourth-opinion:v1",
+      JSON.stringify({
+        entries: [{ id: "copy", place: "proof" }],
+        closing: { verdict: "accuse", reason: "insurance", exhibit: "copy" },
+      }),
+    );
+  });
+  const gate = Promise.withResolvers<void>();
+  await page.route("**/api/caretaker", async (route) => {
+    await gate.promise;
+    await route.fulfill({
+      json: { reply: "From the previous investigation." },
+    });
+  });
+  await explore(page);
+  const guide = page.getByRole("button", { name: /Caretaker/i });
+  await guide.click();
+  const request = page.waitForRequest("**/api/caretaker");
+  await page
+    .getByLabel("Ask about the house or your case")
+    .fill("Old question");
+  await button(page, "Ask").click();
+  await request;
+  await page.keyboard.press("Escape");
+  await button(page, "Read case file").click();
+  page.once("dialog", (dialog) => dialog.accept());
+  await button(page, "Start a new case").click();
+  await expect(
+    page.getByRole("heading", { name: "The Entry Hall" }),
+  ).toBeVisible();
+  const finished = page.waitForEvent("requestfinished", (request) =>
+    request.url().endsWith("/api/caretaker"),
+  );
+  gate.resolve();
+  await finished;
+  await guide.click();
+  await expect(page.getByRole("log")).toBeEmpty();
 });

@@ -2,6 +2,7 @@
   "name": "the-year-in-pieces",
   "version": "0.1.0",
   "private": true,
+  "license": "SEE LICENSE IN LICENSE",
   "type": "module",
   "engines": {
     "node": ">=24"
@@ -14,10 +15,9 @@
     "format": "prettier --write .",
     "lint": "prettier --check .",
     "test": "npm run build && playwright test",
-    "start": "node --env-file-if-exists=.env.local build"
+    "start": "HOST=${HOST:-127.0.0.1} node --env-file-if-exists=.env.local build"
   },
   "dependencies": {
-    "@opentelemetry/api": "1.10.0",
     "@threlte/core": "8.7.0",
     "@threlte/extras": "9.25.2",
     "svelte": "5.64.0",

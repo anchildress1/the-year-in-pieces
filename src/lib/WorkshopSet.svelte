@@ -12,7 +12,6 @@
   import LightShaft from "./LightShaft.svelte";
 
   import WorkshopBench from "./WorkshopBench.svelte";
-  import WorkshopAtmosphere from "./WorkshopAtmosphere.svelte";
   import WorkshopClues from "./WorkshopClues.svelte";
   import WorkshopFlywheel from "./WorkshopFlywheel.svelte";
 

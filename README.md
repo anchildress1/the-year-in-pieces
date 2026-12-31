@@ -2,41 +2,174 @@
 
 **The Fourth Opinion** is a first-person investigation into a September decision in Ashley Childress’s 2026 project _Happen to Have?_ Follow the evidence through nine rooms, then decide whether Ashley kept four AI reviews after one matched their accuracy.
 
-Ashley Childress’s earlier _House of Accusations_ inspired the investigation and voting mechanics. This game uses new code, models and artwork. The decisions come from project records. The rooms, props, witness dialogue and closing jokes are dramatizations.
+---
 
-## Run locally
+## Table of Contents
 
-Use Node.js 24 or newer. Chrome is required for browser tests.
+- [About](#about)
+- [Features](#features)
+- [How to Play](#how-to-play)
+- [Tech Stack](#tech-stack)
+- [Architecture](#architecture)
+- [Project Structure](#project-structure)
+- [Getting Started](#getting-started)
+- [Configuration](#configuration)
+- [Security](#security)
+- [License](#license)
+- [Acknowledgements](#acknowledgements)
+- [Author](#author)
 
-```sh
-npm ci
-npm run dev
-```
+---
+
+## About
+
+Explore a manor built from Ashley’s 2026 projects and DEV posts. Collect clues, question two AI witnesses and defend a verdict. The game grades your reasoning, then shows what really happened.
+
+The decisions come from project records. The rooms, props, witness dialogue and closing jokes are dramatizations.
+
+---
+
+## Features
+
+| Feature             | What you get                                                        |
+| ------------------- | ------------------------------------------------------------------- |
+| Nine rooms          | A 3D manor to walk, with room exits as buttons if 3D fails          |
+| Investigation board | File clues as proof or objection, and compare any two               |
+| AI witnesses        | Claude and Codex answer questions and challenge each other          |
+| The Caretaker       | A guide with room hints, optional speech and live Gemini replies    |
+| Case file           | A graded verdict to share, without your chat or Spotify link        |
+| The workshop        | Carbon Trace, Vestige, stained glass and an optional Spotify player |
+
+---
+
+## How to Play
 
 - Walk with WASD, turn with the arrow keys or drag, and press E near a door or exhibit. Touch controls work too. Reduced motion uses individual steps.
 - Start at the Gallery masks. Inspect the note and journal independently. Check the accompanying archive for the project and its DEV post.
 - Pocket a clue to decide later. File **Proof** for keeping four or **Objection** for merging. Filing is permanent.
 - Press B anywhere to open the board. Select two notes to compare them. Close with B, E or Escape to resume in place, or return directly to the Entry Hall.
 - Question Claude and Codex on the Parlor telephone. Use **Challenge** to put one witness’s last statement to the other. You can file the cited record, even when the live line is down.
-- After one filing, deliver a verdict at the Entry Hall board. Cite an exhibit and select your reason. Both verdicts open the attic. Share a copy of the resulting case file without sending your chat or Spotify link.
+- After one filing, deliver a verdict at the Entry Hall board. Cite an exhibit and select your reason. Both verdicts open the attic.
 
-For live conversations, copy `.env.example` to the ignored `.env.local`, set the keys and restart the server. Each line works independently. The optional model settings override the defaults in `src/env.ts`.
+---
 
-| Character | Provider           | Server key          | Offline                                |
-| --------- | ------------------ | ------------------- | -------------------------------------- |
-| Caretaker | Google Gemini      | `GEMINI_API_KEY`    | Room hints and optional browser speech |
-| Claude    | Anthropic Messages | `ANTHROPIC_API_KEY` | Written testimony                      |
-| Codex     | OpenAI Responses   | `OPENAI_API_KEY`    | Written testimony                      |
+## Tech Stack
 
-The guide receives your question, recent guide dialogue, room and case context. Each witness receives the question, recent exchanges on that line, its own records and any exhibit or statement you explicitly present. A challenge passes the selected statement to the other provider. Chat stays out of local saves and shared links. The game grades the verdict independently.
+- **Language:** TypeScript 6
+- **Framework:** Svelte 5 and SvelteKit 3
+- **3D:** Three.js with Threlte
+- **Runtime:** Node.js 24 or newer
+- **Tooling:** Vite, Playwright, Prettier and svelte-check
 
-The workshop holds Carbon Trace, Vestige, a stained-glass sample and an optional Spotify player. Loading a public Spotify share connects to Spotify. The record link stays in local browser storage.
+---
+
+## Architecture
+
+```mermaid
+flowchart LR
+    accTitle: The Year in Pieces architecture
+    accDescr: The browser game saves locally and calls three server routes. The verdict route grades alone. The witness and caretaker routes call AI providers when a key is set, and the browser falls back to written testimony or room hints when they cannot.
+    Player([Player]) --> Game[Browser game]
+    Game --> Save[(Local storage)]
+    Game --> Verdict[Verdict route]
+    Game --> Witness[Witness route]
+    Game --> Caretaker[Caretaker route]
+    Witness -.-> Claude[Anthropic]
+    Witness -.-> Codex[OpenAI]
+    Caretaker -.-> Gemini[Google Gemini]
+```
+
+Dotted lines are optional. Without a key, witnesses give written testimony and the Caretaker gives room hints. The verdict route never calls an AI provider. Saves stay in the browser, and there is no database.
+
+---
+
+## Project Structure
+
+```text
+src/
+├── env.ts            # Server keys and default models
+├── lib/              # Rooms, clues, game rules and components
+│   └── server/       # AI providers, rate limits and verdict grading
+└── routes/
+    ├── +page.svelte  # The game
+    └── api/          # Caretaker, witness and verdict routes
+static/               # Textures and artwork
+tests/                # Rules, provider and browser tests
+```
+
+---
+
+## Getting Started
+
+You need Node.js 24 or newer. Browser tests also need Chrome.
+
+```sh
+npm ci
+npm run dev
+```
+
+Open the address Vite prints. The whole game works without API keys.
+
+Run the checks:
 
 ```sh
 npm run lint
 npm run check
 npm test
+```
+
+`npm test` builds the Node app and runs Playwright against the production server. To run that build yourself:
+
+```sh
 npm start
 ```
 
-`npm test` builds the Node app and runs Playwright against a local preview. Set `HOST`, `PORT` and `ORIGIN` for a deployment. Keep all three keys on the server.
+It opens on `http://127.0.0.1:3000` by default.
+
+---
+
+## Configuration
+
+For live conversations, copy `.env.example` to the ignored `.env.local`, set the keys and restart the server. Each line works independently.
+
+| Variable            | Default            | Purpose                 |
+| ------------------- | ------------------ | ----------------------- |
+| `GEMINI_API_KEY`    | none               | Live Caretaker replies  |
+| `GEMINI_MODEL`      | `gemini-3.8-flash` | Caretaker model         |
+| `ANTHROPIC_API_KEY` | none               | Live Claude replies     |
+| `ANTHROPIC_MODEL`   | `claude-haiku-5-5` | Claude model            |
+| `OPENAI_API_KEY`    | none               | Live Codex replies      |
+| `OPENAI_MODEL`      | `gpt-6.2-sol`      | Codex model             |
+| `HOST`              | `127.0.0.1`        | Address for `npm start` |
+| `PORT`              | `3000`             | Port for `npm start`    |
+
+For deployment, set `HOST` and `PORT` in the server’s environment.
+
+---
+
+## Security
+
+- **Keys:** Keep all three on the server. The browser never receives them.
+- **Spending:** Each server process allows 50 requests per minute per provider across all players. Set a spending limit with each provider too.
+- **What providers receive:** The Caretaker gets your question, recent guide dialogue, room and case context. Each witness gets the question, recent exchanges on that line, its own records and anything you present. A challenge passes the selected statement to the other provider.
+- **What stays local:** Chat stays out of saves and shared links. Your Spotify link stays in local browser storage, and loading it connects to Spotify.
+
+---
+
+## License
+
+[PolyForm Shield 1.0.0](LICENSE). The source is available, but this is not an open-source license.
+
+Read it, run it, fork it and learn from it. The one thing you can’t do is use it to provide a product that competes with this one, even for free. If you share a copy, include the license and its Required Notice line.
+
+---
+
+## Acknowledgements
+
+Ashley Childress’s earlier _House of Accusations_ inspired the investigation and voting mechanics. This game uses new code, models and artwork.
+
+---
+
+## Author
+
+**Ashley Childress** · [GitHub](https://github.com/anchildress1) · [anchildress1.dev](https://anchildress1.dev)

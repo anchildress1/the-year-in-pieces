@@ -1,3 +1,4 @@
+import { isPlainObject } from "../validation";
 import { readTestimony, witnessPrompt } from "./interview";
 import type { InterviewRequest } from "../interviews";
 
@@ -17,8 +18,12 @@ async function post(
     signal: AbortSignal.timeout(20_000),
     redirect: "error",
   });
-  if (!response.ok) throw new Error("Provider unavailable");
-  return response.json();
+  if (!response.ok) throw new Error("Provider returned " + response.status);
+  try {
+    return (await response.json()) as unknown;
+  } catch {
+    throw new Error("Invalid provider response");
+  }
 }
 
 async function askClaude(
@@ -26,10 +31,7 @@ async function askClaude(
   { key, model }: Provider,
   { instructions, input, schema }: Prompt,
 ) {
-  const response: {
-    content: { type: string; text?: string }[];
-    stop_reason: string;
-  } = await post(
+  const response = await post(
     fetcher,
     "https://api.anthropic.com/v1/messages",
     { "x-api-key": key, "anthropic-version": "2023-06-01" },
@@ -41,9 +43,19 @@ async function askClaude(
       output_config: { format: { type: "json_schema", schema } },
     },
   );
-  if (response.stop_reason !== "end_turn")
+  if (!isPlainObject(response) || response.stop_reason !== "end_turn") {
     throw new Error("Incomplete Claude response");
-  return response.content.find((block) => block.type === "text")?.text;
+  }
+  if (!Array.isArray(response.content)) {
+    throw new TypeError("Malformed Claude response");
+  }
+  const textBlock = response.content.find(
+    (block): block is { type: "text"; text: string } =>
+      isPlainObject(block) &&
+      block.type === "text" &&
+      typeof block.text === "string",
+  );
+  return textBlock?.text;
 }
 
 async function askCodex(
@@ -51,8 +63,7 @@ async function askCodex(
   { key, model }: Provider,
   { instructions, input, schema }: Prompt,
 ) {
-  type Item = { type: string; content?: { type: string; text?: string }[] };
-  const response: { output: Item[]; status: string } = await post(
+  const response = await post(
     fetcher,
     "https://api.openai.com/v1/responses",
     { Authorization: "Bearer " + key },
@@ -73,20 +84,32 @@ async function askCodex(
       },
     },
   );
-  if (response.status !== "completed")
+  if (!isPlainObject(response) || response.status !== "completed") {
     throw new Error("Incomplete Codex response");
-  return response.output
-    .find((item) => item.type === "message")
-    ?.content?.find((block) => block.type === "output_text")?.text;
+  }
+  if (!Array.isArray(response.output)) {
+    throw new TypeError("Malformed Codex response");
+  }
+  const message = response.output.find(
+    (item): item is { content: unknown[] } =>
+      isPlainObject(item) &&
+      item.type === "message" &&
+      Array.isArray(item.content),
+  );
+  const textBlock = message?.content.find(
+    (block): block is { type: "output_text"; text: string } =>
+      isPlainObject(block) &&
+      block.type === "output_text" &&
+      typeof block.text === "string",
+  );
+  return textBlock?.text;
 }
 
 export async function interview(
   fetcher: typeof fetch,
-  providers: Record<InterviewRequest["witness"], Provider>,
+  provider: Provider,
   request: InterviewRequest,
 ) {
-  const provider = providers[request.witness];
-  if (!provider.key) return;
   const ask = request.witness === "Claude" ? askClaude : askCodex;
   const text = await ask(fetcher, provider, witnessPrompt(request));
   if (!text) throw new Error("Empty witness reply");
@@ -99,23 +122,40 @@ export async function askGemini(
   instructions: string,
   contents: object[],
 ) {
-  type Part = { text?: string; thought?: boolean };
-  const response: { candidates?: { content?: { parts?: Part[] } }[] } =
-    await post(
-      fetcher,
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
-      { "x-goog-api-key": key },
-      {
-        systemInstruction: { parts: [{ text: instructions }] },
-        contents,
-        generationConfig: {
-          maxOutputTokens: 768,
-          thinkingConfig: { thinkingLevel: "LOW" },
-        },
+  const response = await post(
+    fetcher,
+    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+    { "x-goog-api-key": key },
+    {
+      systemInstruction: { parts: [{ text: instructions }] },
+      contents,
+      generationConfig: {
+        maxOutputTokens: 2048,
+        thinkingConfig: { thinkingLevel: "LOW" },
       },
-    );
-  const reply = response.candidates?.[0]?.content?.parts
-    ?.filter((part) => !part.thought && typeof part.text === "string")
+    },
+  );
+  if (!isPlainObject(response) || !Array.isArray(response.candidates)) {
+    throw new TypeError("Malformed Caretaker response");
+  }
+  const candidate = response.candidates[0];
+  if (!isPlainObject(candidate)) {
+    throw new Error("Empty Caretaker reply");
+  }
+  if (
+    candidate.finishReason !== undefined &&
+    candidate.finishReason !== "STOP"
+  ) {
+    throw new Error("Incomplete Caretaker reply");
+  }
+  const content = candidate.content;
+  const parts =
+    isPlainObject(content) && Array.isArray(content.parts) ? content.parts : [];
+  const reply = parts
+    .filter(
+      (part): part is { text: string; thought?: boolean } =>
+        isPlainObject(part) && !part.thought && typeof part.text === "string",
+    )
     .map((part) => part.text)
     .join("\n")
     .trim();

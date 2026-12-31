@@ -70,7 +70,7 @@ export function readCase(value: unknown): Case | undefined {
       return;
     entries.push({ id: row.id, place: row.place });
   }
-  if (!("closing" in value)) return { entries };
+  if (!("closing" in value) || value.closing === undefined) return { entries };
   const closing = value.closing;
   if (
     !closing ||

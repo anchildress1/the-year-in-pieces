@@ -74,8 +74,6 @@ const roomTargets = Object.fromEntries(
   ]),
 ) as Record<RoomName, Target[]>;
 
-export const roomForDoor = doorDestination;
-
 export function arrive(room: RoomName, from?: RoomName): Pose {
   if (room === "attic") return { ...atticStart };
   const portal = doorsIn(room).find(({ to }) => to === from);
@@ -155,7 +153,7 @@ export function walk(
 }
 
 function reach(id: string) {
-  if (roomForDoor(id)) return 1.48;
+  if (doorDestination(id)) return 1.48;
   return id.startsWith("packet-") ? 1.67 : 2.4;
 }
 

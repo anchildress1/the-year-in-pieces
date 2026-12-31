@@ -10,8 +10,14 @@ export default defineConfig({
     launchOptions: { args: ["--enable-unsafe-swiftshader"] },
   },
   webServer: {
-    command: "npm run preview -- --host 127.0.0.1 --port 4174 --strictPort",
+    command: "npm start",
     url: baseURL,
-    env: { GEMINI_API_KEY: "", ANTHROPIC_API_KEY: "", OPENAI_API_KEY: "" },
+    env: {
+      HOST: "127.0.0.1",
+      PORT: "4174",
+      GEMINI_API_KEY: "",
+      ANTHROPIC_API_KEY: "",
+      OPENAI_API_KEY: "",
+    },
   },
 });

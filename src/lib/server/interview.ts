@@ -1,3 +1,4 @@
+import { isPlainObject } from "../validation";
 import { charge, clues, isClue } from "../clues";
 import {
   historyLimit,
@@ -20,7 +21,7 @@ function validText(value: unknown, limit: number): value is string {
 }
 
 export function readInterview(value: unknown): InterviewRequest | undefined {
-  if (!value || typeof value !== "object") return;
+  if (!isPlainObject(value)) return;
   const { witness, question, history, exhibit, challenge } =
     value as Partial<InterviewRequest>;
   if (witness !== "Claude" && witness !== "Codex") return;
@@ -31,26 +32,36 @@ export function readInterview(value: unknown): InterviewRequest | undefined {
   )
     return;
   if (exhibit !== undefined && !isClue(exhibit)) return;
-  const request: InterviewRequest = { witness, question, history: [], exhibit };
+  const request: InterviewRequest = {
+    witness,
+    question: question.trim(),
+    history: [],
+    exhibit,
+  };
   for (const turn of history) {
     if (
-      !validText(turn?.question, questionLimit) ||
-      !validText(turn?.reply, 1200)
+      !isPlainObject(turn) ||
+      !validText(turn.question, questionLimit) ||
+      !validText(turn.reply, 1200)
     )
       return;
-    request.history.push({ question: turn.question, reply: turn.reply });
+    request.history.push({
+      question: turn.question.trim(),
+      reply: turn.reply.trim(),
+    });
   }
   if (challenge !== undefined) {
     const other = witness === "Claude" ? "Codex" : "Claude";
     if (
       exhibit ||
-      !ownsRecord(other, challenge?.citation) ||
+      !isPlainObject(challenge) ||
+      !ownsRecord(other, challenge.citation) ||
       !validText(challenge.reply, 1200)
     )
       return;
     request.challenge = {
       citation: challenge.citation,
-      reply: challenge.reply,
+      reply: challenge.reply.trim(),
     };
   }
   return request;
@@ -88,8 +99,17 @@ export function witnessPrompt(request: InterviewRequest) {
 }
 
 export function readTestimony(witness: WitnessName, text: string) {
-  const answer = JSON.parse(text);
-  if (!validText(answer?.reply, 1200) || !ownsRecord(witness, answer.citation))
+  let answer: unknown;
+  try {
+    answer = JSON.parse(text);
+  } catch {
+    throw new Error("Invalid witness record");
+  }
+  if (
+    !isPlainObject(answer) ||
+    !validText(answer.reply, 1200) ||
+    !ownsRecord(witness, answer.citation)
+  )
     throw new Error("Invalid witness record");
   return { reply: answer.reply.trim(), citation: answer.citation };
 }

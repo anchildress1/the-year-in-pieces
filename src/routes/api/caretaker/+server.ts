@@ -1,4 +1,5 @@
 import { askGemini } from "../../../lib/server/providers";
+import { isPlainObject } from "../../../lib/validation";
 import { perMinute } from "../../../lib/server/rateLimit";
 import { GEMINI_API_KEY, GEMINI_MODEL } from "$app/env/private";
 import { json } from "@sveltejs/kit";
@@ -22,38 +23,35 @@ const instructions = [
   "You can talk about the house and public exhibits. You cannot modify the game, see secrets, browse, play music, or speak for Claude or Codex.",
 ].join(" ");
 
-const MAX_BODY = 12_000;
-const retryAfter = perMinute(15);
+const retryAfter = perMinute(50);
 
 function isTurn(item: unknown): item is CaretakerTurn {
-  if (!item || typeof item !== "object") return false;
-  const turn = item as Partial<CaretakerTurn>;
+  if (!isPlainObject(item)) return false;
+  const { role, text } = item;
   return (
-    (turn.role === "user" || turn.role === "model") &&
-    typeof turn.text === "string" &&
-    turn.text.trim().length > 0 &&
-    turn.text.length <= (turn.role === "user" ? QUESTION_LENGTH : 1200)
+    (role === "user" || role === "model") &&
+    typeof text === "string" &&
+    text.trim().length > 0 &&
+    text.length <= (role === "user" ? QUESTION_LENGTH : 1200)
   );
 }
 
-export const POST: RequestHandler = async ({ request, fetch, url }) => {
-  const origin = request.headers.get("origin");
-  if (origin && origin !== url.origin) {
-    return json(
-      { error: "The Caretaker is available from the house." },
-      { status: 403 },
-    );
+function isValidHistory(history: unknown): history is CaretakerTurn[] {
+  if (!Array.isArray(history) || history.length > CHAT_LENGTH) return false;
+  if (!history.every(isTurn)) return false;
+  for (let index = 0; index < history.length; index += 1) {
+    const expected = index % 2 === 0 ? "user" : "model";
+    if (history[index].role !== expected) return false;
   }
+  return history.length === 0 || history.at(-1)?.role === "model";
+}
 
+export const POST: RequestHandler = async ({ request, fetch }) => {
   let input: Record<string, unknown>;
   try {
-    const raw = await request.text();
-    if (raw.length > MAX_BODY) {
-      return json({ error: "This conversation is too long." }, { status: 413 });
-    }
-    input = JSON.parse(raw);
-    if (!input || typeof input !== "object")
-      throw new Error("Invalid JSON object");
+    const parsed: unknown = await request.json();
+    if (!isPlainObject(parsed)) throw new Error("Invalid JSON object");
+    input = parsed;
   } catch {
     return json(
       { error: "The Caretaker could not read that request." },
@@ -67,9 +65,7 @@ export const POST: RequestHandler = async ({ request, fetch, url }) => {
     typeof question !== "string" ||
     !question.trim() ||
     question.length > QUESTION_LENGTH ||
-    !Array.isArray(history) ||
-    history.length > CHAT_LENGTH ||
-    !history.every(isTurn) ||
+    !isValidHistory(history) ||
     typeof room !== "string" ||
     !Object.hasOwn(roomNames, room) ||
     !game ||
@@ -81,7 +77,7 @@ export const POST: RequestHandler = async ({ request, fetch, url }) => {
       { status: 400 },
     );
   }
-  if (!GEMINI_API_KEY?.trim()) {
+  if (!GEMINI_API_KEY) {
     return json(
       {
         error:
@@ -92,11 +88,12 @@ export const POST: RequestHandler = async ({ request, fetch, url }) => {
   }
 
   const wait = retryAfter();
-  if (wait)
+  if (wait) {
     return json(
       { error: "The Caretaker is busy. Try again in a moment." },
       { status: 429, headers: { "Retry-After": String(wait) } },
     );
+  }
 
   const state = {
     room,
@@ -111,7 +108,10 @@ export const POST: RequestHandler = async ({ request, fetch, url }) => {
     verdict: game.closing,
   };
   const contents = [
-    ...history.map(({ role, text }) => ({ role, parts: [{ text }] })),
+    ...history.map(({ role, text }) => ({
+      role,
+      parts: [{ text: text.trim() }],
+    })),
     {
       role: "user",
       parts: [{ text: JSON.stringify({ state, question: question.trim() }) }],
@@ -128,7 +128,8 @@ export const POST: RequestHandler = async ({ request, fetch, url }) => {
       { reply, model: GEMINI_MODEL },
       { headers: { "Cache-Control": "no-store" } },
     );
-  } catch {
+  } catch (error) {
+    console.error("Caretaker request failed:", error);
     return json(
       { error: "The Caretaker couldn’t answer just now. Try again." },
       { status: 502 },

@@ -4,6 +4,7 @@
   import { filed, type Case, type Place } from "./case";
   import {
     lines,
+    ownsRecord,
     questionLimit,
     historyLimit,
     writtenRecord,
@@ -13,6 +14,7 @@
     type Exchange,
   } from "./interviews";
   import Finding from "./Finding.svelte";
+  import { readJsonObject } from "./validation";
 
   let {
     game,
@@ -28,6 +30,7 @@
   let question = $state("");
   let pending = $state(false);
   let presented = $state<ClueId>();
+  let error = $state("");
   const other = $derived(line === "Claude" ? "Codex" : "Claude");
   const previous = $derived(interviews[other].at(-1));
   const answer = $derived(interviews[line].at(-1));
@@ -38,6 +41,48 @@
     line = name;
     question = "";
     presented = undefined;
+    error = "";
+  }
+
+  function parseWitnessReply(
+    witness: WitnessName,
+    questionText: string,
+    payload: Record<string, unknown> | undefined,
+  ): Exchange | undefined {
+    if (
+      !payload ||
+      typeof payload.reply !== "string" ||
+      !payload.reply.trim() ||
+      !ownsRecord(witness, payload.citation) ||
+      (payload.model !== undefined && typeof payload.model !== "string")
+    ) {
+      return undefined;
+    }
+    return {
+      question: questionText,
+      model: payload.model,
+      reply: payload.reply.trim(),
+      citation: payload.citation,
+    };
+  }
+
+  function offlineTurn(call: InterviewRequest): Exchange {
+    const citation = writtenRecord(call);
+    return {
+      question: call.question,
+      citation,
+      reply: clues[citation].finding,
+    };
+  }
+
+  async function resolveErrorMessage(response: Response) {
+    const payload = await readJsonObject(response);
+    if (typeof payload?.error === "string" && payload.error.trim()) {
+      return payload.error;
+    }
+    return response.status === 429
+      ? "This line is busy. Try again in a moment."
+      : "The live line returned an error.";
   }
 
   async function ask(
@@ -46,6 +91,7 @@
   ) {
     if (pending || !text.trim()) return;
     pending = true;
+    error = "";
     const witness = line;
     const call: InterviewRequest = {
       witness,
@@ -64,17 +110,26 @@
         body: JSON.stringify(call),
         signal: controller.signal,
       });
-      if (!response.ok) throw new Error("Line unavailable");
-      const { model, reply, citation } = await response.json();
-      turn = { question: call.question, model, reply, citation };
+      if (!response.ok) {
+        const message =
+          response.status === 503 ? "" : await resolveErrorMessage(response);
+        if (controller.signal.aborted) return;
+        if (message) error = message;
+        turn = offlineTurn(call);
+      } else {
+        const payload = await readJsonObject(response);
+        if (controller.signal.aborted) return;
+        const parsed = parseWitnessReply(witness, call.question, payload);
+        if (!parsed) {
+          error = "The witness sent an unreadable reply. Showing the record.";
+          turn = offlineTurn(call);
+        } else {
+          turn = parsed;
+        }
+      }
     } catch {
       if (controller.signal.aborted) return;
-      const citation = writtenRecord(call);
-      turn = {
-        question: call.question,
-        citation,
-        reply: clues[citation].finding,
-      };
+      turn = offlineTurn(call);
     } finally {
       pending = false;
     }
@@ -150,10 +205,13 @@
     <select
       disabled={pending}
       value={presented ?? ""}
-      onchange={(event) =>
-        ask("What does this exhibit establish?", {
-          exhibit: event.currentTarget.value as ClueId,
-        })}
+      onchange={(event) => {
+        const value = event.currentTarget.value;
+        if (!value) return;
+        void ask("What does this exhibit establish?", {
+          exhibit: value as ClueId,
+        });
+      }}
     >
       <option value="" disabled>Choose an exhibit</option>
       {#each filed(game) as entry}<option value={entry.id}>
@@ -168,6 +226,7 @@
     : "OpenAI"} when connected. Challenge shares the selected statement with this
   line.
 </p>
+{#if error}<p role="alert">{error}</p>{/if}
 {#if pending}<p role="status">Calling {line}…</p>
 {:else if answer}
   <div aria-live="polite">

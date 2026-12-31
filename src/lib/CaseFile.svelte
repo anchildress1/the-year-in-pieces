@@ -1,8 +1,9 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onDestroy, onMount } from "svelte";
   import { clues, projectFor } from "./clues";
   import { filed, reasonText, type Case, type Closing } from "./case";
   import Sources from "./Sources.svelte";
+  import { readJsonObject } from "./validation";
   let {
     game,
     closing,
@@ -15,6 +16,9 @@
   let copied = $state(false);
   let link = $state("");
   let dissent = $state(false);
+  const controller = new AbortController();
+  onDestroy(() => controller.abort());
+
   async function openRecord() {
     failed = false;
     try {
@@ -22,10 +26,26 @@
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(game),
+        signal: controller.signal,
       });
       if (!response.ok) throw new Error("No decision");
-      result = await response.json();
+      const parsed = await readJsonObject(response);
+      if (controller.signal.aborted) return;
+      if (
+        !parsed ||
+        typeof parsed.outcome !== "string" ||
+        typeof parsed.record !== "string" ||
+        typeof parsed.inference !== "string"
+      ) {
+        throw new Error("Invalid verdict record");
+      }
+      result = {
+        outcome: parsed.outcome,
+        record: parsed.record,
+        inference: parsed.inference,
+      };
     } catch {
+      if (controller.signal.aborted) return;
       failed = true;
     }
   }

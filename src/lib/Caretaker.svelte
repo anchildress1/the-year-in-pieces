@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onDestroy } from "svelte";
   import {
     CHAT_LENGTH,
     QUESTION_LENGTH,
@@ -6,6 +7,7 @@
     type CaretakerContext,
     type CaretakerTurn,
   } from "./caretaker";
+  import { readJsonObject } from "./validation";
 
   let {
     visit,
@@ -14,6 +16,11 @@
   let question = $state("");
   let pending = $state(false);
   let message = $state("");
+  let mounted = true;
+  onDestroy(() => {
+    mounted = false;
+  });
+
   const suggestion = $derived(
     visit.game.entries.length
       ? "What’s the weakest part of my case?"
@@ -23,6 +30,7 @@
   async function ask(text: string) {
     const prompt = text.trim();
     if (!prompt || pending) return;
+    const conversation = history;
     pending = true;
     message = "";
     question = prompt;
@@ -33,23 +41,35 @@
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...visit, question: prompt, history }),
       });
-      const result: { reply?: string; error?: string } = await response.json();
-      if (!response.ok || !result.reply) {
-        message =
-          result.error ?? "The Caretaker couldn’t answer just now. Try again.";
+      const result = await readJsonObject(response);
+      if (
+        !response.ok ||
+        typeof result?.reply !== "string" ||
+        !result.reply.trim()
+      ) {
+        if (mounted) {
+          message =
+            typeof result?.error === "string" && result.error.trim()
+              ? result.error
+              : "The Caretaker couldn’t answer just now. Try again.";
+        }
         return;
       }
 
+      // A restart or a newer reply replaces the conversation while this request is in flight.
+      if (history !== conversation) return;
       history = [
         ...history,
         { role: "user" as const, text: prompt },
-        { role: "model" as const, text: result.reply },
+        { role: "model" as const, text: result.reply.trim() },
       ].slice(-CHAT_LENGTH);
-      question = "";
+      if (mounted) question = "";
     } catch {
-      message = "The Caretaker couldn’t answer just now. Try again.";
+      if (mounted) {
+        message = "The Caretaker couldn’t answer just now. Try again.";
+      }
     } finally {
-      pending = false;
+      if (mounted) pending = false;
     }
   }
 </script>
