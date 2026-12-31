@@ -4,13 +4,14 @@ const baseURL = "http://127.0.0.1:4174";
 
 export default defineConfig({
   testDir: "./tests",
+  reporter: [["list"], ["html", { open: "never" }]],
   use: {
     baseURL,
     channel: "chrome",
     launchOptions: { args: ["--enable-unsafe-swiftshader"] },
   },
   webServer: {
-    command: "npm start",
+    command: "pnpm start",
     url: baseURL,
     env: {
       HOST: "127.0.0.1",

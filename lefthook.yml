@@ -1,0 +1,26 @@
+# Auto-install would replace the hooks Entire chains in front of these.
+no_auto_install: true
+
+pre-commit:
+  commands:
+    format:
+      run: pnpm exec prettier --write --ignore-unknown {staged_files}
+      stage_fixed: true
+    actionlint:
+      glob: ".github/workflows/*.{yml,yaml}"
+      run: actionlint {staged_files}
+    secrets:
+      run: make secret-scan
+
+commit-msg:
+  commands:
+    commitlint:
+      run: pnpm exec commitlint --edit {1}
+
+pre-push:
+  parallel: true
+  commands:
+    typecheck:
+      run: make typecheck
+    tests:
+      run: make test
