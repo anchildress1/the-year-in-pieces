@@ -1,0 +1,11 @@
+{
+  "extends": "$app/tsconfig",
+  "compilerOptions": {
+    "strict": true,
+    "moduleResolution": "bundler",
+    "verbatimModuleSyntax": true,
+    "skipLibCheck": true
+  },
+  "include": ["src", "tests", "*.ts", ".svelte-kit/types/**/*.d.ts"],
+  "exclude": ["build", "node_modules", "test-results"]
+}

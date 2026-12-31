@@ -1,0 +1,279 @@
+* {
+  box-sizing: border-box;
+}
+:root {
+  color-scheme: dark;
+  --gold: #edc181;
+  color: #f5eddc;
+  background: #080c0c;
+  font:
+    16px/1.5 system-ui,
+    sans-serif;
+}
+body {
+  margin: 0;
+}
+main {
+  height: 100dvh;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+main:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(#040708e8, transparent 26%, transparent 63%, #040708ed),
+    radial-gradient(ellipse, transparent 48%, #03060870);
+  z-index: 1;
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0 0 0.8rem;
+}
+h1,
+h2,
+h3 {
+  font:
+    normal clamp(1.75rem, 3vw, 2.45rem)/1.1 Georgia,
+    serif;
+}
+h3 {
+  font-size: 1.4rem;
+}
+small,
+.speak,
+summary {
+  font: 600 0.72rem/1.45 system-ui;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+button,
+input,
+select {
+  font: 500 0.93rem/1.35 system-ui;
+  color: inherit;
+  border: 1px solid #bb986892;
+  padding: 0.69rem 0.95rem;
+  border-radius: 3px;
+  background: #101918e6;
+}
+button,
+summary {
+  cursor: pointer;
+}
+button:hover,
+button[aria-pressed="true"] {
+  background: #4f412c;
+  border-color: var(--gold);
+}
+button:disabled {
+  opacity: 0.47;
+  cursor: default;
+}
+button.gold {
+  color: #21190c;
+  background: #e9c386;
+}
+button.gold:hover {
+  background: #ffe0aa;
+}
+button.red {
+  background: #742d31;
+}
+:focus-visible {
+  outline: 3px solid #ffe1a4;
+  outline-offset: 3px;
+}
+kbd {
+  color: var(--gold);
+  margin-right: 0.4em;
+}
+a {
+  color: var(--gold);
+  text-underline-offset: 0.25em;
+}
+label {
+  display: block;
+  margin: 0.7em 0;
+}
+form,
+.links,
+.actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin: 1rem 0;
+}
+.links {
+  margin: 0.5rem 0 0;
+  font-size: 0.91rem;
+}
+form input {
+  flex: 1;
+  min-width: 0;
+}
+.stack {
+  display: block;
+}
+select {
+  display: block;
+  margin: 0.5em 0;
+}
+input,
+select {
+  max-width: 100%;
+}
+fieldset,
+details {
+  margin: 1rem 0;
+  border: 1px solid #bb986862;
+  padding: 1rem;
+}
+details[open] summary {
+  margin-bottom: 1rem;
+}
+.paper {
+  margin: 1em 0;
+  background:
+    linear-gradient(#f0e1c2ef, #e0c79eef), url("/workshop-leather.jpg");
+  color: #261c12;
+  padding: clamp(0.9rem, 2vw, 1.5rem);
+  font:
+    1.11rem/1.5 Georgia,
+    serif;
+  box-shadow: 0 6px 14px #0004;
+}
+.paper small,
+.paper a {
+  color: #673b22;
+}
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) 1.15fr;
+  gap: 1.6rem;
+}
+.hud,
+.guide {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  text-shadow:
+    0 2px 5px #000,
+    0 0 18px #000;
+}
+.hud {
+  inset: clamp(18px, 4vh, 44px) 3vw auto;
+  display: grid;
+  grid-template-columns: 1fr 1.45fr 1fr;
+  align-items: start;
+  gap: 1em;
+}
+.hud button,
+.guide button {
+  pointer-events: auto;
+}
+.hud button {
+  justify-self: end;
+  grid-row: 1;
+  grid-column: -2/-1;
+}
+.hud h1 {
+  margin-top: 0.22em;
+}
+.charge {
+  text-align: center;
+  margin: auto;
+  max-width: 510px;
+}
+.charge p {
+  font: clamp(1.05rem, 1.5vw, 1.25rem)/1.35 Georgia;
+  margin: 0.5em 0;
+}
+.guide {
+  bottom: 4vh;
+  left: 3vw;
+  width: min(550px, 62vw);
+}
+.guide p {
+  font: clamp(1rem, 1.6vw, 1.35rem)/1.35 Georgia;
+}
+.speak {
+  padding: 0.45rem 0;
+  border: none;
+  background: none;
+  text-shadow: inherit;
+}
+.keys {
+  font-size: 0.68rem;
+  color: #dfd4c1;
+  letter-spacing: 0.08em;
+  display: block;
+}
+.guide .gold {
+  margin-top: 0.6rem;
+}
+@media (max-width: 750px) {
+  .hud {
+    grid-template-columns: 1fr auto;
+    gap: 0;
+  }
+  .hud h1 {
+    font-size: 1.5rem;
+  }
+  .charge {
+    grid-column: 1/-1;
+    text-align: left;
+    margin: 0;
+  }
+  .charge p {
+    font-size: 1rem;
+    margin: 0.2rem 0;
+  }
+  .guide {
+    bottom: 15px;
+    width: calc(94vw - 152px);
+  }
+  .guide p {
+    font-size: 0.95rem;
+    margin: 0;
+  }
+  .keys {
+    display: none;
+  }
+  .split {
+    grid-template-columns: 1fr;
+    gap: 1rem;
+  }
+  small,
+  .speak {
+    font-size: 0.62rem;
+  }
+}
+@media (max-height: 540px) {
+  .hud {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.7rem;
+    top: 8px;
+  }
+  .hud h1 {
+    font-size: 1.1rem;
+  }
+  .charge p,
+  .guide p {
+    font-size: 0.9rem;
+  }
+  .keys {
+    display: none;
+  }
+  .guide {
+    bottom: 0.5rem;
+  }
+}

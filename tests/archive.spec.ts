@@ -1,0 +1,385 @@
+import { expect, test, type Page } from "@playwright/test";
+
+type Steps = [string, number][];
+
+async function move(page: Page, route: Steps) {
+  for (const [key, count] of route) {
+    for (let index = 0; index < count; index += 1)
+      await page.keyboard.press(key);
+  }
+}
+
+async function useNearby(page: Page, action: string) {
+  await expect(
+    page.getByRole("button", { name: action, exact: true }),
+  ).toBeVisible();
+  await page.keyboard.press("e");
+}
+
+async function explore(page: Page, query = "") {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/" + query);
+  await expect(page.locator("canvas")).toBeVisible();
+}
+
+const galleryToAttic: Steps = [
+  ["a", 10],
+  ["w", 5],
+  ["ArrowLeft", 8],
+];
+
+const button = (page: Page, name: string) =>
+  page.getByRole("button", { name, exact: true });
+
+async function masks(page: Page) {
+  await move(page, [["w", 43]]);
+  await useNearby(page, "Enter gallery");
+  await move(page, [["w", 6]]);
+  await useNearby(page, "Search the two masks");
+}
+
+test("reviewing a pocketed note pauses walking, then a filed journal opens the attic", async ({
+  page,
+}) => {
+  await explore(page);
+  await masks(page);
+  await button(page, "Examine note").click();
+  await button(page, "Pocket").click();
+  await page.keyboard.press("b");
+  await button(page, "Sköll’s note").click();
+  await move(page, [["s", 12]]);
+  await page.keyboard.press("Escape");
+  await useNearby(page, "Search the two masks");
+  await button(page, "Read journal").click();
+  await button(page, "Proof").click();
+  await page.keyboard.press("b");
+  await button(page, "The casting journal").click();
+  await button(page, "Sköll’s note").click();
+  await expect(page.locator(".paper")).toHaveCount(2);
+  await button(page, "Objection").click();
+  await expect(button(page, "Proof")).toHaveCount(0);
+  await button(page, "Return to Entry Hall").click();
+  await button(page, "Deliver verdict").click();
+  await button(page, "Accuse · She kept four").click();
+  await expect(button(page, "Seal verdict")).toBeDisabled();
+  await page
+    .getByRole("combobox")
+    .selectOption({ label: "The casting journal · proof" });
+  await page.getByLabel(/small premium/).check();
+  await button(page, "Seal verdict").click();
+  await expect(page.getByRole("heading", { name: "The Attic" })).toBeVisible();
+  await button(page, "Read case file").click();
+  await expect(page.getByRole("heading", { name: "Solved" })).toBeVisible();
+  await page.reload();
+  await button(page, "Read case file").click();
+  await expect(page.getByRole("heading", { name: "Solved" })).toBeVisible();
+});
+
+test("a pocket alone cannot open the physical attic door", async ({ page }) => {
+  await explore(page);
+  await masks(page);
+  await button(page, "Examine note").click();
+  await button(page, "Pocket").click();
+  await move(page, galleryToAttic);
+  await useNearby(page, "Try the attic door");
+  await expect(page.getByRole("status")).toContainText("File an exhibit");
+});
+
+test("the wall board is reachable on foot", async ({ page }) => {
+  await explore(page);
+  await move(page, [
+    ["w", 36],
+    ["a", 6],
+  ]);
+  await useNearby(page, "Open investigation board");
+  await expect(
+    page.getByRole("heading", { name: "Investigation board" }),
+  ).toBeVisible();
+  await page.keyboard.press("e");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("the shared pardon never overwrites the local investigation", async ({
+  page,
+}) => {
+  await explore(page);
+  const guest = {
+    entries: [{ id: "copy", place: "objection" }],
+    closing: { verdict: "pardon", reason: "floor", exhibit: "copy" },
+  };
+  await explore(page, "?case-v1=" + encodeURIComponent(JSON.stringify(guest)));
+  await expect(
+    page.getByRole("heading", { name: "Strong dissent" }),
+  ).toBeVisible();
+  await page.getByText("Return to my investigation").click();
+  await expect(
+    page.getByRole("heading", { name: "The Entry Hall" }),
+  ).toBeVisible();
+  await expect(page.getByText("Board · 0")).toBeVisible();
+});
+
+test("a witness can challenge a statement from the other line", async ({
+  page,
+}) => {
+  await explore(page);
+  await move(page, [
+    ["w", 8],
+    ["a", 12],
+  ]);
+  await useNearby(page, "Enter parlor");
+  await useNearby(page, "Pick up the telephone");
+  await page.getByLabel("Question for witness").fill("Who changed the rule?");
+  await button(page, "Ask Claude").click();
+  await expect(page.getByText(/Claude unavailable/)).toBeVisible();
+  await button(page, "Codex").click();
+  await button(page, "Challenge Claude · The amendment").click();
+  await expect(page.getByText("Codex · The label")).toBeVisible();
+  await button(page, "Proof").click();
+  await page.keyboard.press("b");
+  await expect(button(page, "Codex · The label")).toBeVisible();
+});
+test("uses the record, glass, drawer, and notebook as physical workshop clues", async ({
+  page,
+}) => {
+  await page.route("https://open.spotify.com/embed/**", (route) =>
+    route.fulfill({ body: "" }),
+  );
+  await explore(page);
+  await move(page, [
+    ["w", 8],
+    ["a", 12],
+  ]);
+  await useNearby(page, "Enter parlor");
+  await move(page, [
+    ["w", 8],
+    ["a", 24],
+    ["w", 4],
+  ]);
+  await useNearby(page, "Enter workshop");
+  await expect(
+    page.getByRole("heading", { name: "The Workshop" }),
+  ).toBeVisible();
+  await useNearby(page, "Inspect the record player");
+  const input = page.getByRole("textbox", { name: "Spotify link" });
+  await input.fill("https://example.com/track/invalid");
+  await page.getByRole("button", { name: "Load record" }).click();
+  await expect(page.getByRole("alert")).toContainText("public Spotify");
+  await input.fill("https://open.spotify.com/track/0000000000000000000000");
+  await page.getByRole("button", { name: "Load record" }).click();
+  await expect(page.locator("iframe[title='Spotify player']")).toHaveAttribute(
+    "src",
+    "https://open.spotify.com/embed/track/0000000000000000000000",
+  );
+  await page.keyboard.press("Escape");
+  await move(page, [["w", 24]]);
+  await useNearby(page, "Inspect the glass");
+  await expect(
+    page.getByRole("heading", { name: "Copper foil and colored glass" }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await move(page, [["w", 20]]);
+  await useNearby(page, "Open the drawer");
+  await expect(
+    page.getByRole("heading", { name: "Carbon Trace" }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await move(page, [
+    ["s", 4],
+    ["d", 12],
+  ]);
+  await useNearby(page, "Open the notebook");
+  await expect(
+    page.getByRole("heading", { name: "The dictaphone" }),
+  ).toBeVisible();
+  await button(page, "While I wait").click();
+  await expect(button(page, "Compare recordings")).toHaveCount(0);
+  await button(page, "After I leave").click();
+  await button(page, "Compare recordings").click();
+  await button(page, "Proof").click();
+});
+test("reaches a DEV clipping with on-screen movement controls", async ({
+  browser,
+}) => {
+  const phone = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  try {
+    const page = await phone.newPage();
+    await explore(page);
+    for (const [name, count] of [
+      ["Walk forward", 20],
+      ["Step right", 8],
+    ] as const) {
+      for (let index = 0; index < count; index += 1)
+        await page.getByRole("button", { name, exact: true }).tap();
+    }
+    await page
+      .getByRole("button", { name: "Enter library", exact: true })
+      .tap();
+    await expect(
+      page.getByRole("heading", { name: "The Library" }),
+    ).toBeVisible();
+    await page
+      .getByRole("button", { name: "Search the carbon copy", exact: true })
+      .tap();
+
+    await button(page, "Hold copies to the light").tap();
+    await button(page, "Restore the line and rerun").tap();
+    await expect(
+      page.getByRole("link", { name: /Read on DEV/ }),
+    ).toHaveAttribute("href", /happen-to-have/);
+    await button(page, "Objection").tap();
+    await expect(page.locator("body")).toHaveJSProperty("scrollWidth", 390);
+  } finally {
+    await phone.close();
+  }
+});
+
+test("Gemini receives only a valid visit and is optional", async ({
+  request,
+}) => {
+  const data = {
+    question: "Where next?",
+    history: [],
+    room: "entry",
+    game: { entries: [] },
+  };
+  const valid = await request.post("/api/caretaker", { data });
+  expect(valid.status()).toBe(503);
+  const invalid = await request.post("/api/caretaker", {
+    data: { ...data, game: { entries: [{ id: "forged", place: "proof" }] } },
+  });
+  expect(invalid.status()).toBe(400);
+  const unfiled = await request.post("/api/verdict", { data: { entries: [] } });
+  expect(unfiled.status()).toBe(400);
+});
+
+test("the Control Room keeps the model rule when the amendment is overlaid", async ({
+  page,
+}) => {
+  await explore(page);
+  await move(page, [["w", 43]]);
+  await useNearby(page, "Enter gallery");
+  await move(page, [
+    ["w", 21],
+    ["d", 11],
+  ]);
+  await useNearby(page, "Enter control room");
+  await useNearby(page, "Search the crossed-out rule");
+  await button(page, "Overlay the amendment").click();
+  await expect(page.locator("del")).toHaveCSS(
+    "text-decoration-line",
+    "line-through",
+  );
+  await button(page, "Check what survived").click();
+  await expect(page.getByRole("article")).toContainText("Flash minimum");
+});
+
+test("the cellar reel and Back Hall press require inspection before filing", async ({
+  page,
+}) => {
+  await explore(page);
+  await move(page, [["ArrowLeft", 20]]);
+  await useNearby(page, "Enter lower cellar");
+  await move(page, [
+    ["w", 14],
+    ["d", 6],
+    ["w", 15],
+  ]);
+  await useNearby(page, "Search the bargain reel");
+  await button(page, "Peel back the label").click();
+  await button(page, "Switch to Flash-Lite").click();
+  await button(page, "Run the marked reel").click();
+  await button(page, "Objection").click();
+  await move(page, [
+    ["s", 13],
+    ["a", 10],
+    ["ArrowLeft", 10],
+  ]);
+  await useNearby(page, "Enter back hall");
+  await useNearby(page, "Search the printer’s invoice");
+  await button(page, "Feed 20,000 commits").click();
+  await expect(button(page, "Inspect the stop")).toHaveCount(0);
+  await button(page, "Feed 200 commits").click();
+  await button(page, "Inspect the stop").click();
+  await expect(page.getByRole("article")).toContainText("140 lines");
+});
+
+test("asking the guide sends the current filing and no release decision", async ({
+  page,
+}) => {
+  await page.route("**/api/caretaker", (route) =>
+    route.fulfill({ json: { reply: "Check the Library." } }),
+  );
+  await explore(page);
+  await masks(page);
+  await button(page, "Read journal").click();
+  await button(page, "Proof").click();
+  await page.getByRole("button", { name: /Caretaker/i }).click();
+  const question = page.waitForRequest("**/api/caretaker");
+  await page.getByLabel("Ask about the house or your case").fill("What next?");
+  await button(page, "Ask").click();
+  expect((await question).postDataJSON()).toMatchObject({
+    room: "gallery",
+    game: { entries: [{ id: "journal", place: "proof" }] },
+  });
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: /Caretaker/i }).click();
+  await expect(page.getByRole("log")).toContainText("Check the Library.");
+});
+
+test("live interviews stay separate, including after leaving the telephone", async ({
+  page,
+}) => {
+  const calls: object[] = [];
+  await page.route("**/api/witness", (route) => {
+    const call = route.request().postDataJSON();
+    calls.push(call);
+    return route.fulfill({
+      json:
+        call.witness === "Claude"
+          ? {
+              reply: "We changed the instruction.",
+              citation: "prompts",
+              model: "claude-fixture",
+            }
+          : {
+              reply: "Match the sample as well.",
+              citation: "sample",
+              model: "codex-fixture",
+            },
+    });
+  });
+  await explore(page);
+  await move(page, [
+    ["w", 8],
+    ["a", 12],
+  ]);
+  await useNearby(page, "Enter parlor");
+  await useNearby(page, "Pick up the telephone");
+  await button(page, "Was the test fair?").click();
+  await expect(page.getByText("We changed the instruction.")).toBeVisible();
+  await button(page, "Codex").click();
+  await button(page, "Challenge Claude · Missing words").click();
+  await expect(page.getByText("Match the sample as well.")).toBeVisible();
+  expect(calls[1]).toMatchObject({
+    witness: "Codex",
+    history: [],
+    challenge: { citation: "prompts", reply: "We changed the instruction." },
+  });
+  await button(page, "Proof").click();
+  await useNearby(page, "Pick up the telephone");
+  await expect(page.getByText("We changed the instruction.")).toBeVisible();
+  await page.getByRole("combobox").selectOption("sample");
+  await expect.poll(() => calls.length).toBe(3);
+  expect(calls[2]).toEqual({
+    witness: "Claude",
+    question: "What does this exhibit establish?",
+    exhibit: "sample",
+    history: [
+      { question: "Was the test fair?", reply: "We changed the instruction." },
+    ],
+  });
+});
