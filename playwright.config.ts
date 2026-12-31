@@ -19,9 +19,7 @@ export default defineConfig({
     env: {
       HOST: "127.0.0.1",
       PORT: "4174",
-      GEMINI_API_KEY: "",
-      ANTHROPIC_API_KEY: "",
-      OPENAI_API_KEY: "",
+      CLOUD_RUN_PROJECT: "",
     },
   },
 });

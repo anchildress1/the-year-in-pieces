@@ -2,7 +2,7 @@ import { isPlainObject } from "../validation";
 import { readTestimony, witnessPrompt } from "./interview";
 import type { InterviewRequest } from "../interviews";
 
-export type Provider = { key: string; model: string };
+export type Provider = { token: string; model: string };
 type Prompt = ReturnType<typeof witnessPrompt>;
 
 async function post(
@@ -28,13 +28,13 @@ async function post(
 
 async function askClaude(
   fetcher: typeof fetch,
-  { key, model }: Provider,
+  { token, model }: Provider,
   { instructions, input, schema }: Prompt,
 ) {
   const response = await post(
     fetcher,
     "https://api.anthropic.com/v1/messages",
-    { "x-api-key": key, "anthropic-version": "2023-06-01" },
+    { Authorization: "Bearer " + token, "anthropic-version": "2023-06-01" },
     {
       model,
       system: instructions,
@@ -60,13 +60,13 @@ async function askClaude(
 
 async function askCodex(
   fetcher: typeof fetch,
-  { key, model }: Provider,
+  { token, model }: Provider,
   { instructions, input, schema }: Prompt,
 ) {
   const response = await post(
     fetcher,
     "https://api.openai.com/v1/responses",
-    { Authorization: "Bearer " + key },
+    { Authorization: "Bearer " + token },
     {
       model,
       instructions,
@@ -118,14 +118,14 @@ export async function interview(
 
 export async function askGemini(
   fetcher: typeof fetch,
-  { key, model }: Provider,
+  { token, model, project }: Provider & { project: string },
   instructions: string,
   contents: object[],
 ) {
   const response = await post(
     fetcher,
-    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
-    { "x-goog-api-key": key },
+    `https://aiplatform.googleapis.com/v1/projects/${encodeURIComponent(project)}/locations/global/publishers/google/models/${encodeURIComponent(model)}:generateContent`,
+    { Authorization: "Bearer " + token },
     {
       systemInstruction: { parts: [{ text: instructions }] },
       contents,

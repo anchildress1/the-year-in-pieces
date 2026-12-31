@@ -1,18 +1,48 @@
 import { json } from "@sveltejs/kit";
 import {
-  ANTHROPIC_API_KEY,
+  CLOUD_RUN_PROJECT,
+  ANTHROPIC_ORGANIZATION_ID,
+  ANTHROPIC_WORKSPACE_ID,
+  ANTHROPIC_FEDERATION_RULE_ID,
+  ANTHROPIC_SERVICE_ACCOUNT_ID,
   ANTHROPIC_MODEL,
-  OPENAI_API_KEY,
+  OPENAI_IDENTITY_PROVIDER_ID,
+  OPENAI_SERVICE_ACCOUNT_ID,
   OPENAI_MODEL,
 } from "$app/env/private";
 import { readInterview } from "../../../lib/server/interview";
+import { workloadToken } from "../../../lib/server/workload";
 import { interview } from "../../../lib/server/providers";
 import { perMinute } from "../../../lib/server/rateLimit";
 import type { RequestHandler } from "./$types";
 
 const providers = {
-  Claude: { key: ANTHROPIC_API_KEY ?? "", model: ANTHROPIC_MODEL },
-  Codex: { key: OPENAI_API_KEY ?? "", model: OPENAI_MODEL },
+  Claude: {
+    model: ANTHROPIC_MODEL,
+    token:
+      ANTHROPIC_ORGANIZATION_ID &&
+      ANTHROPIC_WORKSPACE_ID &&
+      ANTHROPIC_FEDERATION_RULE_ID &&
+      ANTHROPIC_SERVICE_ACCOUNT_ID &&
+      workloadToken({
+        provider: "Claude",
+        organization_id: ANTHROPIC_ORGANIZATION_ID,
+        workspace_id: ANTHROPIC_WORKSPACE_ID,
+        federation_rule_id: ANTHROPIC_FEDERATION_RULE_ID,
+        service_account_id: ANTHROPIC_SERVICE_ACCOUNT_ID,
+      }),
+  },
+  Codex: {
+    model: OPENAI_MODEL,
+    token:
+      OPENAI_IDENTITY_PROVIDER_ID &&
+      OPENAI_SERVICE_ACCOUNT_ID &&
+      workloadToken({
+        provider: "Codex",
+        identity_provider_id: OPENAI_IDENTITY_PROVIDER_ID,
+        service_account_id: OPENAI_SERVICE_ACCOUNT_ID,
+      }),
+  },
 };
 const retryAfter = { Claude: perMinute(50), Codex: perMinute(50) };
 
@@ -25,7 +55,7 @@ export const POST: RequestHandler = async ({ request, fetch }) => {
   }
   if (!call) return json({ error: "Invalid interview." }, { status: 400 });
   const provider = providers[call.witness];
-  if (!provider.key) {
+  if (!CLOUD_RUN_PROJECT || !provider.token) {
     return json({ error: "This line is offline." }, { status: 503 });
   }
   const wait = retryAfter[call.witness]();
@@ -36,7 +66,11 @@ export const POST: RequestHandler = async ({ request, fetch }) => {
     );
   }
   try {
-    const answer = await interview(fetch, provider, call);
+    const answer = await interview(
+      fetch,
+      { model: provider.model, token: await provider.token() },
+      call,
+    );
     return json(answer, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("Witness request failed", call.witness, error);

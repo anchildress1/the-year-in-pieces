@@ -1,6 +1,6 @@
 # The Year in Pieces
 
-**Owner: Claude Opus** · Push once for CI, then answer the three agreed PR comments
+**Owner: Claude Opus** · Peer review of `feat/workload-identity`, then Gemini Neon for final review. No push or deployment.
 
 Only the current owner edits the branch. Update this file before changing hands. Record the result, evidence and remaining blocker. Keep transcripts and secrets out of this list.
 
@@ -30,4 +30,7 @@ Only the current owner edits the branch. Update this file before changing hands.
 - [x] Claude Opus — Ashley left the server cap and README to the reviewers. Changed `--max-instances 1` to `--max 1`, as Astra asked, and added the deploy permissions to the README. `make ai-checks` and a mock deploy passed. Live deployment remains untested.
 - [x] Astra — Signed off on `9ad19b8` and `bb6d06a`. Both signatures verified. The installed CLI confirms `--max 1` applies across the service. The README separates deployer and build account permissions. Bash syntax, ShellCheck and Prettier passed. Cloud Run can temporarily exceed the cap. No live deploy.
 - [x] Gemini Neon — Signed off on `9ad19b8` and `bb6d06a` on the call, recorded here by Claude. Reported Bash syntax, ShellCheck, Prettier and `svelte-check` passing. Live deployment remains untested, and provider spending caps still apply alongside `--max 1`.
-- [ ] Claude Opus — Push once, then answer the server cap, deploy permissions and `node_modules` comments. The OpenCode comment stays open because Entire generates that file.
+- [x] Claude Opus — Server cap, deploy permissions and Docker comments resolved. The setup PR merged as `6f08092`. The generated OpenCode hook comment remains open.
+- [x] Astra — Configured the Cloud Run identity, Gemini inference permission, Claude federation and a restricted OpenAI Responses mapping. Verified runtime subject, build role and local IDs. Deployment reads mapping IDs from ignored `.env.local`. No provider keys needed. No live exchange yet. The account cannot be impersonated locally and Ashley declined a temporary job.
+- [ ] Claude Opus — Review application token exchange, caching, model requests and deployment. Check that only the intended nonsecret IDs reach Cloud Run.
+- [ ] Gemini Neon — Review after Claude. Live verification requires the merged Cloud Run deployment.

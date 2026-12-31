@@ -7,14 +7,22 @@ import { POST as verdict } from "../src/routes/api/verdict/+server";
 vi.mock("$app/env/private", () => {
   const fixture = "fixture";
   return {
-    GEMINI_API_KEY: fixture,
+    CLOUD_RUN_PROJECT: fixture,
     GEMINI_MODEL: "guide",
-    ANTHROPIC_API_KEY: fixture,
+    ANTHROPIC_ORGANIZATION_ID: fixture,
+    ANTHROPIC_WORKSPACE_ID: fixture,
+    ANTHROPIC_FEDERATION_RULE_ID: fixture,
+    ANTHROPIC_SERVICE_ACCOUNT_ID: fixture,
     ANTHROPIC_MODEL: "witness",
-    OPENAI_API_KEY: "",
+    OPENAI_IDENTITY_PROVIDER_ID: "",
+    OPENAI_SERVICE_ACCOUNT_ID: "",
     OPENAI_MODEL: "offline",
   };
 });
+
+vi.mock("../src/lib/server/workload", () => ({
+  workloadToken: () => async () => "scoped-token",
+}));
 
 function event<T extends RequestEvent>(
   body: unknown,

@@ -1,7 +1,8 @@
 import { askGemini } from "../../../lib/server/providers";
 import { isPlainObject } from "../../../lib/validation";
 import { perMinute } from "../../../lib/server/rateLimit";
-import { GEMINI_API_KEY, GEMINI_MODEL } from "$app/env/private";
+import { workloadToken } from "../../../lib/server/workload";
+import { CLOUD_RUN_PROJECT, GEMINI_MODEL } from "$app/env/private";
 import { json } from "@sveltejs/kit";
 import { charge, clues } from "../../../lib/clues";
 import { readCase } from "../../../lib/case";
@@ -23,6 +24,7 @@ const instructions = [
   "You can talk about the house and public exhibits. You cannot modify the game, see secrets, browse, play music, or speak for Claude or Codex.",
 ].join(" ");
 
+const token = workloadToken({ provider: "Gemini" });
 const retryAfter = perMinute(50);
 
 function isTurn(item: unknown): item is CaretakerTurn {
@@ -77,7 +79,7 @@ export const POST: RequestHandler = async ({ request, fetch }) => {
       { status: 400 },
     );
   }
-  if (!GEMINI_API_KEY) {
+  if (!CLOUD_RUN_PROJECT) {
     return json(
       {
         error:
@@ -120,7 +122,7 @@ export const POST: RequestHandler = async ({ request, fetch }) => {
   try {
     const reply = await askGemini(
       fetch,
-      { key: GEMINI_API_KEY, model: GEMINI_MODEL },
+      { token: await token(), project: CLOUD_RUN_PROJECT, model: GEMINI_MODEL },
       instructions,
       contents,
     );
