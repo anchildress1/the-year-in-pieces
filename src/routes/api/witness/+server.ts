@@ -55,6 +55,7 @@ export const POST: RequestHandler = async ({ request, fetch }) => {
   }
   if (!call) return json({ error: "Invalid interview." }, { status: 400 });
   const provider = providers[call.witness];
+  // CLOUD_RUN_PROJECT gates live calls so local runs with .env.local mapping IDs stay offline.
   if (!CLOUD_RUN_PROJECT || !provider.token) {
     return json({ error: "This line is offline." }, { status: 503 });
   }

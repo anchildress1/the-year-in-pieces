@@ -99,12 +99,75 @@ test("a metadata error never reaches a provider or poisons the next attempt", as
   expect(fetch).toHaveBeenCalledTimes(4);
 });
 
+test("concurrent callers share a failed fetch without poisoning retries", async () => {
+  const fetch = vi
+    .fn<typeof globalThis.fetch>()
+    .mockRejectedValueOnce(new Error("timeout"))
+    .mockResolvedValueOnce(token("  recovered \n"));
+  const get = workloadToken(google, fetch);
+  const results = await Promise.allSettled([get(), get()]);
+  expect(results.map((result) => result.status)).toEqual([
+    "rejected",
+    "rejected",
+  ]);
+  expect(fetch).toHaveBeenCalledOnce();
+  expect(await get()).toBe("recovered");
+  expect(fetch).toHaveBeenCalledTimes(2);
+});
+
+test("failed renewal never serves an expired token and retries cleanly", async () => {
+  const fetch = vi
+    .fn<typeof globalThis.fetch>()
+    .mockResolvedValueOnce(token("first", 120))
+    .mockResolvedValueOnce(new Response(null, { status: 503 }))
+    .mockResolvedValueOnce(token("second", 120));
+  const get = workloadToken(google, fetch);
+  const clock = vi.spyOn(Date, "now").mockReturnValue(0);
+  try {
+    expect(await get()).toBe("first");
+    clock.mockReturnValue(60_000);
+    await expect(get()).rejects.toThrow("Metadata returned 503");
+    expect(await get()).toBe("second");
+    expect(fetch).toHaveBeenCalledTimes(3);
+  } finally {
+    clock.mockRestore();
+  }
+});
+
+test("short-lived tokens within the renewal margin are not cached", async () => {
+  const fetch = vi
+    .fn<typeof globalThis.fetch>()
+    .mockResolvedValueOnce(token("one", 60))
+    .mockResolvedValueOnce(token("two", 60));
+  const get = workloadToken(google, fetch);
+  const clock = vi.spyOn(Date, "now").mockReturnValue(0);
+  try {
+    expect(await get()).toBe("one");
+    expect(await get()).toBe("two");
+    expect(fetch).toHaveBeenCalledTimes(2);
+  } finally {
+    clock.mockRestore();
+  }
+});
+
 test.each([
-  null,
-  {},
-  { access_token: "", expires_in: 3600 },
-  { access_token: "opaque", expires_in: 0 },
-])("rejects invalid Google credentials", async (body) => {
+  { label: "null body", body: null },
+  { label: "empty object", body: {} },
+  { label: "empty token", body: { access_token: "", expires_in: 3600 } },
+  {
+    label: "whitespace token",
+    body: { access_token: "   \n", expires_in: 3600 },
+  },
+  { label: "zero expiry", body: { access_token: "opaque", expires_in: 0 } },
+  {
+    label: "negative expiry",
+    body: { access_token: "opaque", expires_in: -5 },
+  },
+  {
+    label: "string expiry",
+    body: { access_token: "opaque", expires_in: "3600" },
+  },
+])("rejects invalid Google credentials ($label)", async ({ body }) => {
   const get = workloadToken(google, async () => Response.json(body));
   await expect(get()).rejects.toThrow("Invalid access token");
 });

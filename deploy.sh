@@ -17,6 +17,7 @@ fail() {
   exit 1
 }
 
+# Node parses the file exactly as `pnpm start` does; -u stops the shell's own value winning.
 env_value() {
   env -u "$1" node --env-file="$ENV_FILE" -p "process.env.$1 ?? ''"
 }
@@ -41,13 +42,13 @@ done
 gcloud services enable artifactregistry.googleapis.com cloudbuild.googleapis.com \
   aiplatform.googleapis.com run.googleapis.com --project "$PROJECT_ID" --quiet
 
+# The AI rate limit lives in memory, so every extra instance would multiply the spending cap.
 gcloud run deploy "$SERVICE" \
   --source . \
   --region "$REGION" \
   --project "$PROJECT_ID" \
   --service-account "$RUNTIME_SA" \
   --set-env-vars "$VARS" \
-  --remove-secrets GEMINI_API_KEY,ANTHROPIC_API_KEY,OPENAI_API_KEY \
   --max 1 \
   --allow-unauthenticated \
   --cpu-boost \

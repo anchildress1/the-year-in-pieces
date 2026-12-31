@@ -4,24 +4,42 @@ import { POST as guide } from "../src/routes/api/caretaker/+server";
 import { POST as interview } from "../src/routes/api/witness/+server";
 import { POST as verdict } from "../src/routes/api/verdict/+server";
 
-vi.mock("$app/env/private", () => {
-  const fixture = "fixture";
-  return {
-    CLOUD_RUN_PROJECT: fixture,
-    GEMINI_MODEL: "guide",
-    ANTHROPIC_ORGANIZATION_ID: fixture,
-    ANTHROPIC_WORKSPACE_ID: fixture,
-    ANTHROPIC_FEDERATION_RULE_ID: fixture,
-    ANTHROPIC_SERVICE_ACCOUNT_ID: fixture,
-    ANTHROPIC_MODEL: "witness",
-    OPENAI_IDENTITY_PROVIDER_ID: "",
-    OPENAI_SERVICE_ACCOUNT_ID: "",
-    OPENAI_MODEL: "offline",
-  };
-});
+const env = vi.hoisted(() => ({
+  CLOUD_RUN_PROJECT: "fixture",
+  GEMINI_MODEL: "guide",
+  ANTHROPIC_ORGANIZATION_ID: "fixture",
+  ANTHROPIC_WORKSPACE_ID: "fixture",
+  ANTHROPIC_FEDERATION_RULE_ID: "fixture",
+  ANTHROPIC_SERVICE_ACCOUNT_ID: "fixture",
+  ANTHROPIC_MODEL: "witness",
+  OPENAI_IDENTITY_PROVIDER_ID: "",
+  OPENAI_SERVICE_ACCOUNT_ID: "",
+  OPENAI_MODEL: "offline",
+}));
+
+const workloadTargets = vi.hoisted(() => [] as unknown[]);
+const nextToken = vi.hoisted(() => vi.fn(async () => "scoped-token"));
+
+vi.mock("$app/env/private", () => ({
+  get CLOUD_RUN_PROJECT() {
+    return env.CLOUD_RUN_PROJECT;
+  },
+  GEMINI_MODEL: env.GEMINI_MODEL,
+  ANTHROPIC_ORGANIZATION_ID: env.ANTHROPIC_ORGANIZATION_ID,
+  ANTHROPIC_WORKSPACE_ID: env.ANTHROPIC_WORKSPACE_ID,
+  ANTHROPIC_FEDERATION_RULE_ID: env.ANTHROPIC_FEDERATION_RULE_ID,
+  ANTHROPIC_SERVICE_ACCOUNT_ID: env.ANTHROPIC_SERVICE_ACCOUNT_ID,
+  ANTHROPIC_MODEL: env.ANTHROPIC_MODEL,
+  OPENAI_IDENTITY_PROVIDER_ID: env.OPENAI_IDENTITY_PROVIDER_ID,
+  OPENAI_SERVICE_ACCOUNT_ID: env.OPENAI_SERVICE_ACCOUNT_ID,
+  OPENAI_MODEL: env.OPENAI_MODEL,
+}));
 
 vi.mock("../src/lib/server/workload", () => ({
-  workloadToken: () => async () => "scoped-token",
+  workloadToken: (target: unknown) => {
+    workloadTargets.push(target);
+    return () => nextToken();
+  },
 }));
 
 function event<T extends RequestEvent>(
@@ -54,6 +72,12 @@ test("the guide gets the conversation and only the evidence the player found", a
   const response = await guide(event(visit, fetch));
   expect(response.status).toBe(200);
   expect(await response.json()).toMatchObject({ reply: "Check the journal." });
+  expect(String(fetch.mock.calls[0][0])).toBe(
+    "https://aiplatform.googleapis.com/v1/projects/fixture/locations/global/publishers/google/models/guide:generateContent",
+  );
+  expect(
+    new Headers(fetch.mock.calls[0][1]?.headers).get("authorization"),
+  ).toBe("Bearer scoped-token");
   const { contents } = JSON.parse(String(fetch.mock.calls[0][1]?.body));
   expect(contents[0]).toEqual({
     role: "user",
@@ -127,6 +151,59 @@ test("a failed witness call keeps provider details out of the player response", 
     expect(response.status).toBe(502);
     expect(await response.text()).not.toContain(upstream.message);
     expect(log).toHaveBeenCalledWith(expect.any(String), "Claude", upstream);
+  } finally {
+    log.mockRestore();
+  }
+});
+
+test("routes wire only configured provider identities and stay offline outside Cloud Run", async () => {
+  expect(workloadTargets).toEqual([
+    { provider: "Gemini" },
+    {
+      provider: "Claude",
+      organization_id: "fixture",
+      workspace_id: "fixture",
+      federation_rule_id: "fixture",
+      service_account_id: "fixture",
+    },
+  ]);
+  const fetch = vi.fn<typeof globalThis.fetch>();
+  env.CLOUD_RUN_PROJECT = "";
+  try {
+    expect((await guide(event(visit, fetch))).status).toBe(503);
+    expect(
+      (
+        await interview(
+          event(
+            { witness: "Claude", question: "What changed?", history: [] },
+            fetch,
+          ),
+        )
+      ).status,
+    ).toBe(503);
+    expect(fetch).not.toHaveBeenCalled();
+  } finally {
+    env.CLOUD_RUN_PROJECT = "fixture";
+  }
+});
+
+test("token acquisition failures return 502 without leaking details", async () => {
+  const failure = new Error("Metadata returned 500");
+  const fetch = vi.fn<typeof globalThis.fetch>();
+  const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  try {
+    nextToken.mockRejectedValueOnce(failure);
+    const guideResponse = await guide(event(visit, fetch));
+    expect(guideResponse.status).toBe(502);
+    expect(await guideResponse.text()).not.toContain(failure.message);
+
+    nextToken.mockRejectedValueOnce(failure);
+    const witnessResponse = await interview(
+      event({ witness: "Claude", question: "Why?", history: [] }, fetch),
+    );
+    expect(witnessResponse.status).toBe(502);
+    expect(await witnessResponse.text()).not.toContain(failure.message);
+    expect(fetch).not.toHaveBeenCalled();
   } finally {
     log.mockRestore();
   }

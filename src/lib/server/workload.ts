@@ -1,5 +1,4 @@
-type Identity =
-  | { provider: "Gemini" }
+type FederatedIdentity =
   | {
       provider: "Claude";
       organization_id: string;
@@ -13,67 +12,90 @@ type Identity =
       service_account_id: string;
     };
 
+type Identity = { provider: "Gemini" } | FederatedIdentity;
+
 const metadata =
   "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/";
 
-async function issue(target: Identity, fetcher: typeof fetch) {
-  const signal = AbortSignal.timeout(8000);
-  const { provider, ...mapping } = target;
-  const claude = provider === "Claude";
-  const audience = claude
-    ? "https://api.anthropic.com"
-    : "https://api.openai.com/v1/the-year-in-pieces";
-  const path =
-    provider === "Gemini"
-      ? "token"
-      : "identity?format=full&audience=" + encodeURIComponent(audience);
-  const started = Date.now();
-  let response = await fetcher(metadata + path, {
+const federation: Record<
+  FederatedIdentity["provider"],
+  {
+    audience: string;
+    endpoint: string;
+    grant: (jwt: string) => Record<string, string>;
+  }
+> = {
+  Claude: {
+    audience: "https://api.anthropic.com",
+    endpoint: "https://api.anthropic.com/v1/oauth/token",
+    grant: (assertion) => ({
+      grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
+      assertion,
+    }),
+  },
+  Codex: {
+    audience: "https://api.openai.com/v1/the-year-in-pieces",
+    endpoint: "https://auth.openai.com/oauth/token",
+    grant: (subject_token) => ({
+      grant_type: "urn:ietf:params:oauth:grant-type:token-exchange",
+      subject_token_type: "urn:ietf:params:oauth:token-type:jwt",
+      subject_token,
+    }),
+  },
+};
+
+async function fetchMetadata(
+  path: string,
+  fetcher: typeof fetch,
+  signal: AbortSignal,
+) {
+  const response = await fetcher(metadata + path, {
     headers: { "Metadata-Flavor": "Google" },
     redirect: "error",
     signal,
   });
   if (!response.ok) throw new Error("Metadata returned " + response.status);
+  return response;
+}
 
-  if (provider !== "Gemini") {
-    const jwt = (await response.text()).trim();
-    if (!jwt) throw new Error("Empty identity token");
-    const url = claude
-      ? "https://api.anthropic.com/v1/oauth/token"
-      : "https://auth.openai.com/oauth/token";
-    const grant = claude
-      ? {
-          grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
-          assertion: jwt,
-        }
-      : {
-          grant_type: "urn:ietf:params:oauth:grant-type:token-exchange",
-          subject_token_type: "urn:ietf:params:oauth:token-type:jwt",
-          subject_token: jwt,
-        };
-    response = await fetcher(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...mapping, ...grant }),
-      redirect: "error",
-      signal,
-    });
-    if (!response.ok)
-      throw new Error("Token exchange returned " + response.status);
-  }
+async function parseToken(response: Response, started: number) {
   const data = await response.json().catch(() => null);
-  if (
-    typeof data?.access_token !== "string" ||
-    !data.access_token.trim() ||
-    !Number.isFinite(data.expires_in) ||
-    data.expires_in <= 0
-  ) {
+  const token =
+    typeof data?.access_token === "string" ? data.access_token.trim() : "";
+  if (!token || !Number.isFinite(data.expires_in) || data.expires_in <= 0) {
     throw new Error("Invalid access token");
   }
   return {
-    token: data.access_token as string,
+    token,
     renewAt: started + (data.expires_in - 60) * 1000,
   };
+}
+
+async function issue(target: Identity, fetcher: typeof fetch) {
+  const signal = AbortSignal.timeout(8000);
+  const started = Date.now();
+  if (target.provider === "Gemini") {
+    return parseToken(await fetchMetadata("token", fetcher, signal), started);
+  }
+  const { provider, ...mapping } = target;
+  const spec = federation[provider];
+  const assertion = await fetchMetadata(
+    "identity?format=full&audience=" + encodeURIComponent(spec.audience),
+    fetcher,
+    signal,
+  );
+  const jwt = (await assertion.text()).trim();
+  if (!jwt) throw new Error("Empty identity token");
+  const exchanged = await fetcher(spec.endpoint, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ...mapping, ...spec.grant(jwt) }),
+    redirect: "error",
+    signal,
+  });
+  if (!exchanged.ok)
+    throw new Error("Token exchange returned " + exchanged.status);
+  return parseToken(exchanged, started);
 }
 
 // One pending exchange per provider keeps concurrent requests from racing on refresh.
