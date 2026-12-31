@@ -1,0 +1,56 @@
+{
+  "cli_version": "0.14.1",
+  "checkpoint_id": "01MB6V1C2T4MPXQVBPBF1RB1XC",
+  "session_id": "2c3314dc-7ee0-443c-a6e5-5ef312d79612",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-31T20:00:40.008923Z",
+  "branch": "chore/repo-setup",
+  "checkpoints_count": 1,
+  "save_step_count": 1,
+  "files_touched": [
+    ".dockerignore",
+    ".prettierignore",
+    "Dockerfile",
+    "Makefile",
+    "commitlint.config.js",
+    "deploy.sh",
+    "package-lock.json",
+    "package.json",
+    "playwright.config.ts",
+    "pnpm-lock.yaml"
+  ],
+  "agent": "Antigravity",
+  "model": "",
+  "turn_id": "47974225e5df",
+  "token_usage": {
+    "input_tokens": 266517,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 1032259,
+    "output_tokens": 3089,
+    "api_call_count": 5
+  },
+  "session_token_usage": {
+    "input_tokens": 1380875,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 12431392,
+    "output_tokens": 65068,
+    "api_call_count": 86
+  },
+  "redaction": {
+    "replacements": 12,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 12,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 1
+  }
+}
