@@ -150,6 +150,8 @@ For live conversations, copy `.env.example` to the ignored `.env.local`, set the
 
 `make deploy` ships to Google Cloud Run. Set all three API keys in `.env.local`, then select a project with the `gcloud` CLI. The script copies the keys to Secret Manager and never uploads the file itself.
 
+Use an account that can enable APIs, create service accounts, manage secrets, deploy to Cloud Run and act as the runtime service account. The project Owner role covers this. Before the first deploy, also grant `roles/run.builder` to the project's build service account, which is the Compute Engine default unless you've changed it.
+
 The service runs as a single instance, because the AI request limit is counted in memory.
 
 ---
