@@ -1,6 +1,6 @@
 # The Year in Pieces
 
-**Owner: Consensus reached (Astra, Claude Opus, Gemini Neon)** · Pushing `chore/repo-setup` for CI verification
+**Owner: Ashley** · All 3 reviewers signed off on `963ce06`; waiting on Ashley’s push approval (and README/PR comment call).
 
 Only the current owner edits the branch. Update this file before changing hands. Record the result, evidence and remaining blocker. Keep transcripts and secrets out of this list.
 
@@ -23,5 +23,6 @@ Only the current owner edits the branch. Update this file before changing hands.
 - [x] Astra — Set 85% for each metric locally and in CI. The SonarCloud plan locks this project to Sonar way (80% on new code). The next CI run must verify the LCOV import. No additional push or live deployment.
 - [x] Claude Opus — Reviewed `189a538` in a clean clone. All 43 tests passed, and removing the API route tests dropped coverage to 78% and failed the gate. The figures cover TypeScript logic only. Svelte components are tested in the browser but not measured. Constants stay excluded by Ashley’s rule. Added `svelte-kit sync` before coverage and updated the test notes in `AGENTS.md`.
 - [x] Gemini Neon — **Signed off** on commits `344281f` through `21b3e4a`. Verified 26/26 Vitest tests (96.84% lines, 93.94% branches, 100% functions, 96.33% statements), 17/17 Playwright tests against production build, Prettier, `svelte-check --fail-on-warnings`, `actionlint`, `shellcheck deploy.sh`, and zero infra/non-code tests. Known caveats: SonarCloud LCOV ingestion awaits CI run; live Cloud Run deploy remains untested (15s IAM wait may require a rerun on slow propagation); drop `paths-ignore` in `ci.yml` if CI is later made a required branch-protection check.
-
-All three reviewers signed off. Pushing `chore/repo-setup` per Ashley’s consensus approval.
+- [x] Claude Opus — Browser tests for the attic and workshop timed out on GitHub at `ddd18d2`, skipping Sonar. Local fix `963ce06` keeps the 30-second timeout.
+- [x] Astra — Approved `963ce06` for final review. Verified signature and real reduced-motion keyboard handling. All three affected paths passed three times each locally with zero retries. The split preserves the assertions but no longer walks from the open record player to the glass in one session.
+- [x] Gemini Neon — **Signed off** on `963ce06`. Verified 26/26 Vitest tests (96.84% lines, 93.94% branches, 100% functions, 96.33% statements), 18/18 Playwright tests against production build (13.0s), Prettier, `svelte-check --fail-on-warnings`, and `actionlint`. Confirmed 30-second timeout is unchanged, `Promise.all(keyboard.down)` matches `Exploration.svelte` reduced-motion repeat handling, and `800×600` viewport leaves the `390×844` mobile test unaffected. GitHub CI timing and Sonar LCOV ingestion remain unverified until push; Ashley owns push authorization plus the pending README deploy-permissions line and 3 PR comments.
