@@ -1,4 +1,6 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "vitest";
+import { caretakerCue } from "../src/lib/caretaker";
+import { readJsonObject } from "../src/lib/validation";
 import {
   readCase,
   placeClue,
@@ -132,4 +134,44 @@ test("Spotify links allow only supported shares and drop tracking parameters", (
     spotifyShare("https://open.spotify.com.example.org/track/" + id),
   ).toBeUndefined();
   expect(spotifyShare("https://open.spotify.com/show/" + id)).toBeUndefined();
+});
+
+test("the guide distinguishes a pocketed clue, a filing and a sealed case", () => {
+  const empty: Case = { entries: [] };
+  const pocket = placeClue(empty, "note", "pocket");
+  const filed = placeClue(pocket, "note", "objection");
+  const sealed: Case = {
+    ...filed,
+    closing: { verdict: "pardon", reason: "floor", exhibit: "note" },
+  };
+  const cue = (game: Case, nearby?: string) =>
+    caretakerCue({ room: "entry", game, nearby });
+  expect(cue(empty, "Open investigation board")).toContain("empty");
+  expect(cue(empty, "Enter Gallery")).toContain("Press E");
+  expect(cue(pocket)).toContain("file a clue");
+  expect(cue(filed)).toContain("deliver a verdict");
+  expect(cue(filed, "Try the attic door")).toContain("after your verdict");
+  expect(cue(sealed, "Try the attic door")).toContain("sealed");
+  expect(caretakerCue({ room: "attic", game: sealed })).toContain("case file");
+});
+
+test("the workshop bench and attic table block movement without trapping the player", () => {
+  for (const room of ["workshop", "attic"] as const) {
+    let pose = arrive(room);
+    for (let i = 0; i < 20; i++)
+      pose = walk(pose, room, new Set(["forward"]), 0.1);
+    expect(pose.z).toBeGreaterThan(1);
+    expect(walk(pose, room, new Set(["forward"]), 0.1).z).toBe(pose.z);
+    const away = walk(pose, room, new Set(["right", "back"]), 0.1);
+    expect(away.z).toBeGreaterThan(pose.z);
+    expect(away.x).toBeGreaterThan(pose.x);
+  }
+});
+
+test("an invalid response cannot masquerade as an AI reply", async () => {
+  expect(await readJsonObject(new Response("not JSON"))).toBeUndefined();
+  expect(await readJsonObject(Response.json([]))).toBeUndefined();
+  expect(await readJsonObject(Response.json({ reply: "Hello" }))).toEqual({
+    reply: "Hello",
+  });
 });

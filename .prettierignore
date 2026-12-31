@@ -1,1 +1,6 @@
-package-lock.json
+pnpm-lock.yaml
+CHANGELOG.md
+.entire/
+.opencode/plugin/entire.ts
+.pi/extensions/entire/index.ts
+coverage/

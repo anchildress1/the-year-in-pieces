@@ -149,7 +149,9 @@
     transform: rotate(-2deg);
     position: relative;
     padding: 1.1em 0.6em 0.6em;
-    font: bold 1rem Georgia;
+    font:
+      bold 1rem Georgia,
+      serif;
     max-width: 11rem;
   }
   .pin:nth-child(even) {

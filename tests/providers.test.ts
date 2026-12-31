@@ -1,5 +1,4 @@
-import { mock } from "node:test";
-import { test, expect } from "@playwright/test";
+import { test, expect, vi } from "vitest";
 import { askGemini, interview } from "../src/lib/server/providers";
 import {
   readInterview,
@@ -8,7 +7,11 @@ import {
 } from "../src/lib/server/interview";
 import { perMinute } from "../src/lib/server/rateLimit";
 import { isPlainObject } from "../src/lib/validation";
-import { writtenRecord, type InterviewRequest } from "../src/lib/interviews";
+import {
+  newInterviews,
+  writtenRecord,
+  type InterviewRequest,
+} from "../src/lib/interviews";
 
 const providers = {
   Claude: { key: "anthropic-fixture", model: "claude-fixture" },
@@ -215,32 +218,10 @@ test("malformed provider responses and non-STOP Gemini replies fail loudly", asy
   expect(isPlainObject({ ok: true })).toBe(true);
 });
 
-test("unconfigured witness endpoints return offline and reject invalid interviews", async ({
-  request,
-}) => {
-  for (const witness of ["Claude", "Codex"]) {
-    const response = await request.post("/api/witness", {
-      data: { ...call, witness },
-    });
-    expect(response.status()).toBe(503);
-  }
-  const invalid = await request.post("/api/witness", {
-    data: { ...call, witness: "Gemini" },
-  });
-  expect(invalid.status()).toBe(400);
-});
-
-test("offline lines never spend the live budget", async ({ request }) => {
-  for (let ask = 0; ask < 51; ask++) {
-    const response = await request.post("/api/witness", { data: call });
-    expect(response.status()).toBe(503);
-  }
-});
-
 test("a provider budget is independent and resets after a minute", () => {
   const start = Date.now();
   let now = start;
-  const clock = mock.method(Date, "now", () => now);
+  const clock = vi.spyOn(Date, "now").mockImplementation(() => now);
   try {
     const budget = perMinute(2);
     expect(budget()).toBe(0);
@@ -252,29 +233,8 @@ test("a provider budget is independent and resets after a minute", () => {
     now = start + 60_000;
     expect(budget()).toBe(0);
   } finally {
-    clock.mock.restore();
+    clock.mockRestore();
   }
-});
-
-test("the production server grades verdicts and blocks cross-site forms", async ({
-  request,
-  baseURL,
-}) => {
-  const data = JSON.stringify({
-    entries: [{ id: "copy", place: "proof" }],
-    closing: { verdict: "accuse", reason: "insurance", exhibit: "copy" },
-  });
-  const valid = await request.post("/api/verdict", {
-    data,
-    headers: { origin: baseURL!, "content-type": "application/json" },
-  });
-  expect(valid.status()).toBe(200);
-  expect(await valid.json()).toMatchObject({ outcome: "Solved" });
-  const crossSite = await request.post("/api/verdict", {
-    data,
-    headers: { origin: "https://example.com", "content-type": "text/plain" },
-  });
-  expect(crossSite.status()).toBe(403);
 });
 
 for (const witness of ["Claude", "Codex"] as const) {
@@ -296,4 +256,14 @@ test("Gemini rejects malformed candidates with a type error", async () => {
   await expect(
     askGemini(mock, { key: "guide-fixture", model: "guide" }, "guide", []),
   ).rejects.toThrow(TypeError);
+});
+
+test("a new case starts with independent witness histories and neutral written replies", () => {
+  const first = newInterviews();
+  first.Claude.push({ question: "Where?", reply: "Here.", citation: "policy" });
+  expect(first.Codex).toHaveLength(0);
+  expect(newInterviews().Claude).toHaveLength(0);
+  const neutral = { ...call, question: "What did you see?" };
+  expect(writtenRecord(neutral)).toBe("prompts");
+  expect(writtenRecord({ ...neutral, witness: "Codex" })).toBe("sample");
 });

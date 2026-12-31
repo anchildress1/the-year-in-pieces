@@ -4,8 +4,11 @@ type Steps = [string, number][];
 
 async function move(page: Page, route: Steps) {
   for (const [key, count] of route) {
-    for (let index = 0; index < count; index += 1)
-      await page.keyboard.press(key);
+    // Holding the key lets a slow renderer draw several steps in one frame.
+    await Promise.all(
+      Array.from({ length: count }, () => page.keyboard.down(key)),
+    );
+    await page.keyboard.up(key);
   }
 }
 
@@ -138,12 +141,7 @@ test("a witness can challenge a statement from the other line", async ({
   await page.keyboard.press("b");
   await expect(button(page, "Codex · The label")).toBeVisible();
 });
-test("uses the record, glass, drawer, and notebook as physical workshop clues", async ({
-  page,
-}) => {
-  await page.route("https://open.spotify.com/embed/**", (route) =>
-    route.fulfill({ body: "" }),
-  );
+async function workshop(page: Page) {
   await explore(page);
   await move(page, [
     ["w", 8],
@@ -159,6 +157,15 @@ test("uses the record, glass, drawer, and notebook as physical workshop clues", 
   await expect(
     page.getByRole("heading", { name: "The Workshop" }),
   ).toBeVisible();
+}
+
+test("the record player accepts only public Spotify links", async ({
+  page,
+}) => {
+  await page.route("https://open.spotify.com/embed/**", (route) =>
+    route.fulfill({ body: "" }),
+  );
+  await workshop(page);
   await useNearby(page, "Inspect the record player");
   const input = page.getByRole("textbox", { name: "Spotify link" });
   await input.fill("https://example.com/track/invalid");
@@ -170,7 +177,12 @@ test("uses the record, glass, drawer, and notebook as physical workshop clues", 
     "src",
     "https://open.spotify.com/embed/track/0000000000000000000000",
   );
-  await page.keyboard.press("Escape");
+});
+
+test("uses the glass, drawer, and notebook as physical workshop clues", async ({
+  page,
+}) => {
+  await workshop(page);
   await move(page, [["w", 24]]);
   await useNearby(page, "Inspect the glass");
   await expect(

@@ -193,7 +193,9 @@ details[open] summary {
   max-width: 510px;
 }
 .charge p {
-  font: clamp(1.05rem, 1.5vw, 1.25rem)/1.35 Georgia;
+  font:
+    clamp(1.05rem, 1.5vw, 1.25rem)/1.35 Georgia,
+    serif;
   margin: 0.5em 0;
 }
 .guide {
@@ -202,7 +204,9 @@ details[open] summary {
   width: min(550px, 62vw);
 }
 .guide p {
-  font: clamp(1rem, 1.6vw, 1.35rem)/1.35 Georgia;
+  font:
+    clamp(1rem, 1.6vw, 1.35rem)/1.35 Georgia,
+    serif;
 }
 .speak {
   padding: 0.45rem 0;

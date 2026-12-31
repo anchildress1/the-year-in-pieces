@@ -14,6 +14,7 @@
 - [Project Structure](#project-structure)
 - [Getting Started](#getting-started)
 - [Configuration](#configuration)
+- [Deploy](#deploy)
 - [Security](#security)
 - [License](#license)
 - [Acknowledgements](#acknowledgements)
@@ -59,7 +60,7 @@ The decisions come from project records. The rooms, props, witness dialogue and 
 - **Framework:** Svelte 5 and SvelteKit 3
 - **3D:** Three.js with Threlte
 - **Runtime:** Node.js 24 or newer
-- **Tooling:** Vite, Playwright, Prettier and svelte-check
+- **Tooling:** Vite, Vitest, Playwright, Prettier and svelte-check
 
 ---
 
@@ -101,11 +102,11 @@ tests/                # Rules, provider and browser tests
 
 ## Getting Started
 
-You need Node.js 24 or newer. Browser tests also need Chrome.
+You need Node.js 24 or newer and pnpm. Browser tests also need Chrome. The commit checks use `uv` and `actionlint`.
 
 ```sh
-npm ci
-npm run dev
+make install
+make dev
 ```
 
 Open the address Vite prints. The whole game works without API keys.
@@ -113,15 +114,15 @@ Open the address Vite prints. The whole game works without API keys.
 Run the checks:
 
 ```sh
-npm run lint
-npm run check
-npm test
+make ai-checks
 ```
 
-`npm test` builds the Node app and runs Playwright against the production server. To run that build yourself:
+`make coverage` runs the Vitest logic tests in `tests/**/*.test.ts`. It measures `src/**/*.ts`, including untested modules and API handlers. Environment configuration, type declarations, `*.constants.ts` files and literal data declarations are excluded. Each of lines, branches, functions and statements must reach 85% across the measured files. CI passes `coverage/lcov.info` to SonarCloud.
+
+`make test` runs that check, builds the Node app and runs `tests/**/*.spec.ts` with Playwright against the production server. Browser tests cover the Svelte UI separately. To run that build yourself:
 
 ```sh
-npm start
+pnpm start
 ```
 
 It opens on `http://127.0.0.1:3000` by default.
@@ -132,18 +133,26 @@ It opens on `http://127.0.0.1:3000` by default.
 
 For live conversations, copy `.env.example` to the ignored `.env.local`, set the keys and restart the server. Each line works independently.
 
-| Variable            | Default            | Purpose                 |
-| ------------------- | ------------------ | ----------------------- |
-| `GEMINI_API_KEY`    | none               | Live Caretaker replies  |
-| `GEMINI_MODEL`      | `gemini-3.8-flash` | Caretaker model         |
-| `ANTHROPIC_API_KEY` | none               | Live Claude replies     |
-| `ANTHROPIC_MODEL`   | `claude-haiku-5-5` | Claude model            |
-| `OPENAI_API_KEY`    | none               | Live Codex replies      |
-| `OPENAI_MODEL`      | `gpt-6.2-sol`      | Codex model             |
-| `HOST`              | `127.0.0.1`        | Address for `npm start` |
-| `PORT`              | `3000`             | Port for `npm start`    |
+| Variable            | Default            | Purpose                  |
+| ------------------- | ------------------ | ------------------------ |
+| `GEMINI_API_KEY`    | none               | Live Caretaker replies   |
+| `GEMINI_MODEL`      | `gemini-3.8-flash` | Caretaker model          |
+| `ANTHROPIC_API_KEY` | none               | Live Claude replies      |
+| `ANTHROPIC_MODEL`   | `claude-haiku-5-5` | Claude model             |
+| `OPENAI_API_KEY`    | none               | Live Codex replies       |
+| `OPENAI_MODEL`      | `gpt-6.2-sol`      | Codex model              |
+| `HOST`              | `127.0.0.1`        | Address for `pnpm start` |
+| `PORT`              | `3000`             | Port for `pnpm start`    |
 
-For deployment, set `HOST` and `PORT` in the server’s environment.
+---
+
+## Deploy
+
+`make deploy` ships to Google Cloud Run. Set all three API keys in `.env.local`, then select a project with the `gcloud` CLI. The script copies the keys to Secret Manager and never uploads the file itself.
+
+Use an account that can enable APIs, create service accounts, manage secrets, deploy to Cloud Run and act as the runtime service account. The project Owner role covers this. Before the first deploy, also grant `roles/run.builder` to the project's build service account, which is the Compute Engine default unless you've changed it.
+
+The service runs as a single instance, because the AI request limit is counted in memory.
 
 ---
 
