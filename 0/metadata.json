@@ -1,0 +1,49 @@
+{
+  "cli_version": "0.14.1",
+  "checkpoint_id": "01MB6XAH1GNR6T383WE4XZYVMP",
+  "session_id": "2c3314dc-7ee0-443c-a6e5-5ef312d79612",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-31T20:40:36.86438Z",
+  "branch": "chore/repo-setup",
+  "checkpoints_count": 3,
+  "save_step_count": 2,
+  "files_touched": [
+    ".experiment/handoff.md"
+  ],
+  "agent": "Antigravity",
+  "model": "",
+  "turn_id": "d5c104fb8516",
+  "checkpoint_transcript_start": 312,
+  "transcript_lines_at_start": 312,
+  "token_usage": {
+    "input_tokens": 932121,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 5575826,
+    "output_tokens": 8718,
+    "api_call_count": 22
+  },
+  "session_token_usage": {
+    "input_tokens": 2312996,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 18007218,
+    "output_tokens": 73786,
+    "api_call_count": 108
+  },
+  "redaction": {
+    "replacements": 12,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 12,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 4
+  }
+}
