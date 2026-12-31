@@ -9,6 +9,8 @@ export default defineConfig({
   use: {
     baseURL,
     channel: "chrome",
+    // CI has no GPU, so every extra pixel costs CPU time.
+    viewport: { width: 800, height: 600 },
     launchOptions: { args: ["--enable-unsafe-swiftshader"] },
   },
   webServer: {
