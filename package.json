@@ -31,7 +31,7 @@
     "@sveltejs/adapter-node": "6.0.8",
     "@sveltejs/kit": "3.7.0",
     "@sveltejs/vite-plugin-svelte": "7.4.0",
-    "@types/node": "24.19.5",
+    "@types/node": "26.6.12",
     "@types/three": "0.188.0",
     "@vitest/coverage-v8": "5.1.2",
     "commitlint-plugin-rai": "1.0.4",
