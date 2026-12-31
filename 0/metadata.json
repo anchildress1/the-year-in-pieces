@@ -1,0 +1,40 @@
+{
+  "cli_version": "0.14.1",
+  "checkpoint_id": "01MB710695KKMR7ZZZJ3SEFW2A",
+  "session_id": "2c3314dc-7ee0-443c-a6e5-5ef312d79612",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-31T21:44:51.948512Z",
+  "branch": "chore/repo-setup",
+  "checkpoints_count": 3,
+  "save_step_count": 1,
+  "files_touched": [
+    "README.md"
+  ],
+  "agent": "Antigravity",
+  "model": "",
+  "turn_id": "f7e18836e0e6",
+  "session_token_usage": {
+    "input_tokens": 6448165,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 29284732,
+    "output_tokens": 88704,
+    "api_call_count": 147
+  },
+  "redaction": {
+    "replacements": 12,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 12,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 11
+  }
+}
