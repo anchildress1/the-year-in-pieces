@@ -56,7 +56,7 @@ The decisions come from project records. The rooms, props, witness dialogue and 
 
 ## Tech Stack
 
-- **Language:** TypeScript 6
+- **Language:** TypeScript 7
 - **Framework:** Svelte 5 and SvelteKit 3
 - **3D:** Three.js with Threlte
 - **Runtime:** Node.js 24 or newer
