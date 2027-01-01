@@ -133,13 +133,13 @@ It opens on `http://127.0.0.1:3000` by default.
 
 Local play uses written testimony and room hints. On Cloud Run, the game uses its attached service account for Gemini and exchanges Google identity tokens for short-lived Claude and OpenAI access tokens.
 
-| Variable          | Default            | Purpose                  |
-| ----------------- | ------------------ | ------------------------ |
-| `GEMINI_MODEL`    | `gemini-3.8-flash` | Caretaker model          |
-| `ANTHROPIC_MODEL` | `claude-haiku-5-5` | Claude model             |
-| `OPENAI_MODEL`    | `gpt-6.2-sol`      | Codex model              |
-| `HOST`            | `127.0.0.1`        | Address for `pnpm start` |
-| `PORT`            | `3000`             | Port for `pnpm start`    |
+| Variable          | Default             | Purpose                  |
+| ----------------- | ------------------- | ------------------------ |
+| `GEMINI_MODEL`    | `gemini-4-neon`     | Caretaker model          |
+| `ANTHROPIC_MODEL` | `claude-sonnet-5-6` | Claude model             |
+| `OPENAI_MODEL`    | `gpt-6.2-sol`       | Codex model              |
+| `HOST`            | `127.0.0.1`         | Address for `pnpm start` |
+| `PORT`            | `3000`              | Port for `pnpm start`    |
 
 ---
 

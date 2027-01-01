@@ -9,7 +9,7 @@ export const variables = defineEnvVars({
   ANTHROPIC_SERVICE_ACCOUNT_ID: identifier,
   OPENAI_IDENTITY_PROVIDER_ID: identifier,
   OPENAI_SERVICE_ACCOUNT_ID: identifier,
-  ANTHROPIC_MODEL: { schema: (value) => value?.trim() || "claude-haiku-5-5" },
+  ANTHROPIC_MODEL: { schema: (value) => value?.trim() || "claude-sonnet-5-6" },
   OPENAI_MODEL: { schema: (value) => value?.trim() || "gpt-6.2-sol" },
-  GEMINI_MODEL: { schema: (value) => value?.trim() || "gemini-3.8-flash" },
+  GEMINI_MODEL: { schema: (value) => value?.trim() || "gemini-4-neon" },
 });
