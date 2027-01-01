@@ -109,13 +109,13 @@ test("the guide gets the conversation and only the evidence the player found", a
   expect(state.verdict).toBeUndefined();
 });
 
-test("the guide can discuss a repeatedly inspected clue before it is filed", async () => {
+test("an inspection can describe repetition without revealing an uncollected record", async () => {
   const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(
     Response.json({
       candidates: [{ content: { parts: [{ text: "Again?" }] } }],
     }),
   );
-  const actions = Array(10).fill({ type: "inspect", clue: "journal" });
+  const actions = Array(10).fill({ type: "inspect", clue: "tier" });
   const response = await guide(
     event({ ...visit, actions, history: [], game: { entries: [] } }, fetch),
   );
@@ -123,9 +123,7 @@ test("the guide can discuss a repeatedly inspected clue before it is filed", asy
   const { contents } = JSON.parse(String(fetch.mock.calls[0][1]?.body));
   const state = JSON.parse(contents[0].parts[0].text);
   expect(state.actions).toEqual(actions);
-  expect(state.evidence).toMatchObject([
-    { id: "journal", place: "unfiled", title: "The casting journal" },
-  ]);
+  expect(state.evidence).toEqual([]);
 });
 
 test("invalid visits never reach the provider", async () => {

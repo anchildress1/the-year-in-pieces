@@ -87,24 +87,40 @@
     ready = true;
     return () => window.speechSynthesis?.cancel();
   });
-  $effect(() => {
-    if (!ready || shared || !storageAvailable) return;
+  function canSave() {
+    if (shared || !storageAvailable) return false;
     try {
       // A stale tab must not resurrect a conversation erased in another tab.
-      if (localStorage.getItem(saveKey) !== lastSave) {
-        storageAvailable = false;
-        notice =
-          "Another tab changed the case. Reload to use that save. Changes here stay in this tab.";
-        return;
-      }
-      lastSave = JSON.stringify({ ...game, actions, history: chat.history });
-      localStorage.setItem(saveKey, lastSave);
-      if (record) localStorage.setItem("workshop:spotify", record);
-      else localStorage.removeItem("workshop:spotify");
+      if (localStorage.getItem(saveKey) === lastSave) return true;
+      notice =
+        "Another tab changed the case. Reload to use that save. Changes here stay in this tab.";
+    } catch {
+      notice = "Local saves are unavailable. Keep this tab open.";
+    }
+    storageAvailable = false;
+    return false;
+  }
+  async function save(snapshot: string, spotify: string | undefined) {
+    try {
+      // The comparison and write must run under the same cross-tab lock.
+      await navigator.locks.request(saveKey, () => {
+        if (!canSave()) return;
+        localStorage.setItem(saveKey, snapshot);
+        lastSave = snapshot;
+        if (spotify) localStorage.setItem("workshop:spotify", spotify);
+        else localStorage.removeItem("workshop:spotify");
+      });
     } catch {
       storageAvailable = false;
       notice = "Local saves are unavailable. Keep this tab open.";
     }
+  }
+  $effect(() => {
+    if (!ready || shared || !storageAvailable) return;
+    void save(
+      JSON.stringify({ ...game, actions, history: chat.history }),
+      record,
+    );
   });
   $effect(() => {
     if (!ready || !window.speechSynthesis) return;
@@ -162,7 +178,10 @@
     panel = "file";
   }
   function restart() {
-    if (!confirm("Erase this local case and begin again?")) return;
+    const prompt = canSave()
+      ? "Erase this local case and begin again?"
+      : "Start a new case only in this tab? The saved case will stay unchanged.";
+    if (!confirm(prompt)) return;
     game = { entries: [] };
     chat = newChat();
     interviews = newInterviews();

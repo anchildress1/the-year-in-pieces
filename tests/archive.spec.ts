@@ -41,6 +41,21 @@ async function masks(page: Page) {
   await useNearby(page, "Search the two masks");
 }
 
+async function sealJournal(page: Page) {
+  await button(page, "Return to Entry Hall").click();
+  await button(page, "Deliver verdict").click();
+  await button(page, "Accuse · She kept four").click();
+  await expect(button(page, "Seal verdict")).toBeDisabled();
+  await page
+    .getByRole("combobox")
+    .selectOption({ label: "The casting journal · proof" });
+  await page.getByLabel(/small premium/).check();
+  await button(page, "Seal verdict").click();
+  await expect(page.getByRole("heading", { name: "The Attic" })).toBeVisible();
+  await button(page, "Read case file").click();
+  await expect(page.getByRole("heading", { name: "Solved" })).toBeVisible();
+}
+
 test("reviewing a pocketed note pauses walking, then a filed journal opens the attic", async ({
   page,
 }) => {
@@ -61,18 +76,7 @@ test("reviewing a pocketed note pauses walking, then a filed journal opens the a
   await expect(page.locator(".paper")).toHaveCount(2);
   await button(page, "Objection").click();
   await expect(button(page, "Proof")).toHaveCount(0);
-  await button(page, "Return to Entry Hall").click();
-  await button(page, "Deliver verdict").click();
-  await button(page, "Accuse · She kept four").click();
-  await expect(button(page, "Seal verdict")).toBeDisabled();
-  await page
-    .getByRole("combobox")
-    .selectOption({ label: "The casting journal · proof" });
-  await page.getByLabel(/small premium/).check();
-  await button(page, "Seal verdict").click();
-  await expect(page.getByRole("heading", { name: "The Attic" })).toBeVisible();
-  await button(page, "Read case file").click();
-  await expect(page.getByRole("heading", { name: "Solved" })).toBeVisible();
+  await sealJournal(page);
   await page.reload();
   await button(page, "Read case file").click();
   await expect(page.getByRole("heading", { name: "Solved" })).toBeVisible();
@@ -575,34 +579,76 @@ test("reopening the guide keeps the pending question and its reply together", as
   await expect(button(page, "Ask")).toBeEnabled();
 });
 
+test("a queued save preserves a newer case written while waiting", async ({
+  page,
+}) => {
+  await explore(page);
+  await masks(page);
+  await page.evaluate(
+    () =>
+      new Promise<void>((locked) => {
+        void navigator.locks.request("fourth-opinion:v1", async () => {
+          locked();
+          await new Promise<void>((release) =>
+            window.addEventListener("finish-save", () => release(), {
+              once: true,
+            }),
+          );
+          localStorage.setItem(
+            "fourth-opinion:v1",
+            JSON.stringify({ entries: [{ id: "copy", place: "proof" }] }),
+          );
+        });
+      }),
+  );
+  await button(page, "Read journal").click();
+  await button(page, "Pocket").click();
+  await page.evaluate(async () => {
+    window.dispatchEvent(new Event("finish-save"));
+    await navigator.locks.request("fourth-opinion:v1", () => {});
+  });
+  await expect(page.getByRole("status")).toContainText(
+    "Another tab changed the case",
+  );
+  await page.reload();
+  await expect(page.locator("canvas")).toBeVisible();
+  await page.keyboard.press("b");
+  await expect(button(page, "The corrected test")).toBeVisible();
+});
+
 test("an older tab cannot restore a cleared conversation by walking into another room", async ({
   page,
   context,
 }) => {
   await explore(page);
-  await page.evaluate(() =>
-    localStorage.setItem(
-      "fourth-opinion:v1",
-      JSON.stringify({
-        entries: [{ id: "copy", place: "proof" }],
-        closing: { verdict: "accuse", reason: "insurance", exhibit: "copy" },
-        history: [
-          { role: "user", text: "Remember?" },
-          { role: "model", text: "Private conversation." },
-        ],
-        actions: [{ type: "inspect", clue: "copy" }],
-      }),
-    ),
+  await page.route("**/api/caretaker", (route) =>
+    route.fulfill({ json: { reply: "Private conversation." } }),
   );
-  await page.reload();
+  await page.getByRole("button", { name: /Caretaker/i }).click();
+  await button(page, "Where should I look first?").click();
+  await expect(page.getByRole("log")).toContainText("Private conversation.");
+  await page.keyboard.press("Escape");
+  await masks(page);
+  await button(page, "Read journal").click();
+  await button(page, "Proof").click();
+  await page.keyboard.press("b");
+  await sealJournal(page);
   const other = await context.newPage();
   await explore(other);
-  await button(page, "Read case file").click();
+  await expect(button(other, "Read case file")).toBeVisible();
   page.once("dialog", (dialog) => dialog.accept());
   await button(page, "Start a new case").click();
   await expect(
     page.getByRole("heading", { name: "The Entry Hall" }),
   ).toBeVisible();
+  await button(other, "Read case file").click();
+  const dialog = other.waitForEvent("dialog");
+  const restart = button(other, "Start a new case").click();
+  const prompt = await dialog;
+  await prompt.dismiss();
+  await restart;
+  expect(prompt.message()).toContain("only in this tab");
+  await other.keyboard.press("Escape");
   await other.keyboard.press("b");
   await button(other, "Return to Entry Hall").click();
   await expect(
