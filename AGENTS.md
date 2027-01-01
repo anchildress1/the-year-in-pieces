@@ -5,7 +5,7 @@ Treat this file as the canonical instruction source for `the-year-in-pieces`. If
 - Ship long-term maintainable fixes only; never land quick fixes.
 - Remove local scratch or ad-hoc validation files before committing.
 - Never weaken TypeScript `strict: true` or add `// @ts-ignore` without a justifying comment.
-- Keep `GEMINI_API_KEY`, `ANTHROPIC_API_KEY`, and `OPENAI_API_KEY` server-only (`$app/env/private`).
+- Keep workload tokens in server memory. Never store provider credentials in the browser, logs or game state.
 - Do not add new documentation files unless explicitly asked.
 
 ## Stack

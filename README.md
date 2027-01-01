@@ -56,7 +56,7 @@ The decisions come from project records. The rooms, props, witness dialogue and 
 
 ## Tech Stack
 
-- **Language:** TypeScript 6
+- **Language:** TypeScript 7
 - **Framework:** Svelte 5 and SvelteKit 3
 - **3D:** Three.js with Threlte
 - **Runtime:** Node.js 24 or newer
@@ -69,7 +69,7 @@ The decisions come from project records. The rooms, props, witness dialogue and 
 ```mermaid
 flowchart LR
     accTitle: The Year in Pieces architecture
-    accDescr: The browser game saves locally and calls three server routes. The verdict route grades alone. The witness and caretaker routes call AI providers when a key is set, and the browser falls back to written testimony or room hints when they cannot.
+    accDescr: The browser game saves locally and calls three server routes. The verdict route grades alone. The witness and caretaker routes call AI providers through the Cloud Run service identity, and the browser falls back to written testimony or room hints when they cannot.
     Player([Player]) --> Game[Browser game]
     Game --> Save[(Local storage)]
     Game --> Verdict[Verdict route]
@@ -80,7 +80,7 @@ flowchart LR
     Caretaker -.-> Gemini[Google Gemini]
 ```
 
-Dotted lines are optional. Without a key, witnesses give written testimony and the Caretaker gives room hints. The verdict route never calls an AI provider. Saves stay in the browser, and there is no database.
+Dotted lines are optional. Outside Cloud Run, witnesses give written testimony and the Caretaker gives room hints. The verdict route never calls an AI provider. Saves stay in the browser, and there is no database.
 
 ---
 
@@ -88,7 +88,7 @@ Dotted lines are optional. Without a key, witnesses give written testimony and t
 
 ```text
 src/
-├── env.ts            # Server keys and default models
+├── env.ts            # Workload identifiers and default models
 ├── lib/              # Rooms, clues, game rules and components
 │   └── server/       # AI providers, rate limits and verdict grading
 └── routes/
@@ -131,34 +131,34 @@ It opens on `http://127.0.0.1:3000` by default.
 
 ## Configuration
 
-For live conversations, copy `.env.example` to the ignored `.env.local`, set the keys and restart the server. Each line works independently.
+Local play uses written testimony and room hints. On Cloud Run, the game uses its attached service account for Gemini and exchanges Google identity tokens for short-lived Claude and OpenAI access tokens.
 
-| Variable            | Default            | Purpose                  |
-| ------------------- | ------------------ | ------------------------ |
-| `GEMINI_API_KEY`    | none               | Live Caretaker replies   |
-| `GEMINI_MODEL`      | `gemini-3.8-flash` | Caretaker model          |
-| `ANTHROPIC_API_KEY` | none               | Live Claude replies      |
-| `ANTHROPIC_MODEL`   | `claude-haiku-5-5` | Claude model             |
-| `OPENAI_API_KEY`    | none               | Live Codex replies       |
-| `OPENAI_MODEL`      | `gpt-6.2-sol`      | Codex model              |
-| `HOST`              | `127.0.0.1`        | Address for `pnpm start` |
-| `PORT`              | `3000`             | Port for `pnpm start`    |
+| Variable          | Default             | Purpose                  |
+| ----------------- | ------------------- | ------------------------ |
+| `GEMINI_MODEL`    | `gemini-4-neon`     | Caretaker model          |
+| `ANTHROPIC_MODEL` | `claude-sonnet-5-6` | Claude model             |
+| `OPENAI_MODEL`    | `gpt-6.2-sol`       | Codex model              |
+| `HOST`            | `127.0.0.1`         | Address for `pnpm start` |
+| `PORT`            | `3000`              | Port for `pnpm start`    |
 
 ---
 
 ## Deploy
 
-`make deploy` ships to Google Cloud Run. Set all three API keys in `.env.local`, then select a project with the `gcloud` CLI. The script copies the keys to Secret Manager and never uploads the file itself.
+`make deploy` deploys a public service to the selected Google Cloud project. Before the first deployment:
 
-Use an account that can enable APIs, create service accounts, manage secrets, deploy to Cloud Run and act as the runtime service account. The project Owner role covers this. Before the first deploy, also grant `roles/run.builder` to the project's build service account, which is the Compute Engine default unless you've changed it.
+- Create the `the-year-in-pieces` runtime service account. Grant it `aiplatform.endpoints.predict` for Gemini.
+- Configure Anthropic and OpenAI to trust Google’s issuer and the numeric subject of that account. Match its email on Anthropic too. Use `https://api.anthropic.com` and `https://api.openai.com/v1/the-year-in-pieces` as the respective audiences. Restrict OpenAI to Responses.
+- Copy `.env.example` to `.env.local` and enter the account and federation IDs. The script checks the Google account ID before deployment. Model overrides are optional.
+- Grant `roles/run.builder` to the project’s build service account. The deployer needs permission to enable APIs, inspect and act as the runtime account, deploy from source and make the service public.
 
-The service runs as a single instance, because the AI request limit is counted in memory.
+Cloud Run targets one instance across the service. Temporary overlap can increase the combined AI request budget.
 
 ---
 
 ## Security
 
-- **Keys:** Keep all three on the server. The browser never receives them.
+- **Authentication** uses short-lived tokens held in server memory. No provider API keys are required.
 - **Spending:** Each server process allows 50 requests per minute per provider across all players. Set a spending limit with each provider too.
 - **What providers receive:** The Caretaker gets your question, recent guide dialogue, room and case context. Each witness gets the question, recent exchanges on that line, its own records and anything you present. A challenge passes the selected statement to the other provider.
 - **What stays local:** Chat stays out of saves and shared links. Your Spotify link stays in local browser storage, and loading it connects to Spotify.

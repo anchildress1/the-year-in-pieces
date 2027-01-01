@@ -14,8 +14,8 @@ import {
 } from "../src/lib/interviews";
 
 const providers = {
-  Claude: { key: "anthropic-fixture", model: "claude-fixture" },
-  Codex: { key: "openai-fixture", model: "codex-fixture" },
+  Claude: { token: "anthropic-fixture", model: "claude-fixture" },
+  Codex: { token: "openai-fixture", model: "codex-fixture" },
 };
 const call: InterviewRequest = {
   witness: "Claude",
@@ -28,8 +28,10 @@ test("only Claude receives the Anthropic message and its two records", async () 
   const mock: typeof fetch = async (url, init) => {
     expect(url).toBe("https://api.anthropic.com/v1/messages");
     const headers = new Headers(init?.headers);
-    expect(headers.get("x-api-key")).toBe(providers.Claude.key);
-    expect(headers.has("authorization")).toBe(false);
+    expect(headers.has("x-api-key")).toBe(false);
+    expect(headers.get("authorization")).toBe(
+      "Bearer " + providers.Claude.token,
+    );
     const body = JSON.parse(String(init?.body));
     expect(body.model).toBe(providers.Claude.model);
     expect(body.output_config.format.schema.properties.citation.enum).toEqual([
@@ -57,7 +59,9 @@ test("Codex sees the selected challenge and only its own history", async () => {
   const mock: typeof fetch = async (url, init) => {
     expect(url).toBe("https://api.openai.com/v1/responses");
     const headers = new Headers(init?.headers);
-    expect(headers.get("authorization")).toBe("Bearer " + providers.Codex.key);
+    expect(headers.get("authorization")).toBe(
+      "Bearer " + providers.Codex.token,
+    );
     expect(headers.has("x-api-key")).toBe(false);
     const body = JSON.parse(String(init?.body));
     expect(body.store).toBe(false);
@@ -90,14 +94,14 @@ test("Codex sees the selected challenge and only its own history", async () => {
   ).toEqual({ ...answer, model: providers.Codex.model });
 });
 
-test("Gemini uses the guide key and hides thought parts", async () => {
+test("Gemini uses the project identity and hides thought parts", async () => {
   const mock: typeof fetch = async (url, init) => {
     expect(url).toBe(
-      "https://generativelanguage.googleapis.com/v1beta/models/guide:generateContent",
+      "https://aiplatform.googleapis.com/v1/projects/game/locations/global/publishers/google/models/guide:generateContent",
     );
-    expect(new Headers(init?.headers).get("x-goog-api-key")).toBe(
-      "guide-fixture",
-    );
+    const headers = new Headers(init?.headers);
+    expect(headers.has("x-goog-api-key")).toBe(false);
+    expect(headers.get("authorization")).toBe("Bearer guide-fixture");
     return Response.json({
       candidates: [
         {
@@ -114,7 +118,7 @@ test("Gemini uses the guide key and hides thought parts", async () => {
   expect(
     await askGemini(
       mock,
-      { key: "guide-fixture", model: "guide" },
+      { token: "guide-fixture", model: "guide", project: "game" },
       "guide",
       [],
     ),
@@ -196,7 +200,7 @@ test("malformed provider responses and non-STOP Gemini replies fail loudly", asy
   await expect(
     askGemini(
       truncatedGemini,
-      { key: "guide-fixture", model: "guide" },
+      { token: "guide-fixture", model: "guide", project: "game" },
       "guide",
       [],
     ),
@@ -254,7 +258,12 @@ for (const witness of ["Claude", "Codex"] as const) {
 test("Gemini rejects malformed candidates with a type error", async () => {
   const mock: typeof fetch = async () => Response.json({ candidates: null });
   await expect(
-    askGemini(mock, { key: "guide-fixture", model: "guide" }, "guide", []),
+    askGemini(
+      mock,
+      { token: "guide-fixture", model: "guide", project: "game" },
+      "guide",
+      [],
+    ),
   ).rejects.toThrow(TypeError);
 });
 
