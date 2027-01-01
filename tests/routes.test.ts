@@ -1,4 +1,4 @@
-import { beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { RequestEvent } from "@sveltejs/kit";
 import { POST as guide } from "../src/routes/api/caretaker/+server";
 import { POST as interview } from "../src/routes/api/witness/+server";
@@ -29,6 +29,16 @@ vi.mock("../src/lib/server/workload", () => ({
 beforeEach(() => {
   nextToken.mockClear();
 });
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+function mockServerFetch() {
+  const fetch = vi.fn<typeof globalThis.fetch>();
+  vi.stubGlobal("fetch", fetch);
+  return fetch;
+}
 
 function event<T extends RequestEvent>(
   body: unknown,
@@ -95,16 +105,19 @@ test("invalid visits never reach the provider", async () => {
   expect(fetch).not.toHaveBeenCalled();
 });
 
-test("Claude answers with its own federated identity", async () => {
+test("Claude authenticates server-to-server without a browser origin", async () => {
   const call = { witness: "Claude", question: "What changed?", history: [] };
   const answer = { reply: "The rule changed.", citation: "policy" };
-  const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(
+  const fetch = mockServerFetch().mockResolvedValue(
     Response.json({
       stop_reason: "end_turn",
       content: [{ type: "text", text: JSON.stringify(answer) }],
     }),
   );
-  const response = await interview(event(call, fetch));
+  const visit = event<Parameters<typeof interview>[0]>(call);
+  visit.request.headers.set("origin", "https://game.example");
+  const response = await interview(visit);
+  expect(visit.fetch).not.toHaveBeenCalled();
   expect(response.status).toBe(200);
   expect(await response.json()).toEqual({
     ...answer,
@@ -118,15 +131,15 @@ test("Claude answers with its own federated identity", async () => {
     service_account_id: env.ANTHROPIC_SERVICE_ACCOUNT_ID,
   });
   expect(fetch).toHaveBeenCalledOnce();
-  expect(
-    new Headers(fetch.mock.calls[0][1]?.headers).get("authorization"),
-  ).toBe("Bearer Claude-token");
+  const headers = new Headers(fetch.mock.calls[0][1]?.headers);
+  expect(headers.has("origin")).toBe(false);
+  expect(headers.get("authorization")).toBe("Bearer Claude-token");
 });
 
 test("Codex answers with its own federated identity", async () => {
   const call = { witness: "Codex", question: "What changed?", history: [] };
   const answer = { reply: "Check the tier.", citation: "tier" };
-  const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(
+  const fetch = mockServerFetch().mockResolvedValue(
     Response.json({
       status: "completed",
       output: [
@@ -137,7 +150,7 @@ test("Codex answers with its own federated identity", async () => {
       ],
     }),
   );
-  const response = await interview(event(call, fetch));
+  const response = await interview(event(call));
   expect(response.status).toBe(200);
   expect(await response.json()).toEqual({ ...answer, model: env.OPENAI_MODEL });
   expect(nextToken).toHaveBeenCalledExactlyOnceWith({
@@ -159,7 +172,7 @@ test.each([
   ["Codex", "OPENAI_IDENTITY_PROVIDER_ID"],
   ["Codex", "OPENAI_SERVICE_ACCOUNT_ID"],
 ] as const)("%s stays offline without %s", async (witness, key) => {
-  const fetch = vi.fn<typeof globalThis.fetch>();
+  const fetch = mockServerFetch();
   const original = env[key];
   env[key] = "";
   try {
@@ -179,7 +192,7 @@ test.each([
 });
 
 test("invalid interviews never request credentials or contact providers", async () => {
-  const fetch = vi.fn<typeof globalThis.fetch>();
+  const fetch = mockServerFetch();
   const invalid = { witness: "Gemini", question: "Why?", history: [] };
   expect((await interview(event(invalid, fetch))).status).toBe(400);
   expect((await interview(event(undefined, fetch))).status).toBe(400);
@@ -189,7 +202,7 @@ test("invalid interviews never request credentials or contact providers", async 
 
 test("a failed witness call keeps provider details out of the player response", async () => {
   const upstream = new Error("upstream diagnostics");
-  const fetch = vi.fn<typeof globalThis.fetch>().mockRejectedValue(upstream);
+  const fetch = mockServerFetch().mockRejectedValue(upstream);
   const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
   try {
     const response = await interview(
@@ -211,14 +224,14 @@ test("a failed witness call keeps provider details out of the player response", 
 });
 
 test("offline routes never request credentials or contact providers", async () => {
-  const fetch = vi.fn<typeof globalThis.fetch>();
+  const fetch = mockServerFetch();
   const project = env.CLOUD_RUN_PROJECT;
   env.CLOUD_RUN_PROJECT = "";
   try {
     expect((await guide(event(visit, fetch))).status).toBe(503);
     for (const witness of ["Claude", "Codex"]) {
       const call = { witness, question: "Why?", history: [] };
-      expect((await interview(event(call, fetch))).status).toBe(503);
+      expect((await interview(event(call))).status).toBe(503);
     }
     expect(nextToken).not.toHaveBeenCalled();
     expect(fetch).not.toHaveBeenCalled();
@@ -229,7 +242,7 @@ test("offline routes never request credentials or contact providers", async () =
 
 test("token acquisition failures return 502 without leaking details", async () => {
   const failure = new Error("Metadata returned 500");
-  const fetch = vi.fn<typeof globalThis.fetch>();
+  const fetch = mockServerFetch();
   const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
   try {
     nextToken.mockRejectedValueOnce(failure);
