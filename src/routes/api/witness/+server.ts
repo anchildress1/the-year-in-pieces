@@ -46,7 +46,7 @@ const providers = {
 };
 const retryAfter = { Claude: perMinute(50), Codex: perMinute(50) };
 
-export const POST: RequestHandler = async ({ request, fetch }) => {
+export const POST: RequestHandler = async ({ request }) => {
   let call;
   try {
     call = readInterview(await request.json());
@@ -68,7 +68,8 @@ export const POST: RequestHandler = async ({ request, fetch }) => {
   }
   try {
     const answer = await interview(
-      fetch,
+      // SvelteKit adds Origin to outgoing POSTs, which Anthropic treats as browser calls.
+      globalThis.fetch,
       { model: provider.model, token: await provider.token() },
       call,
     );
