@@ -152,6 +152,8 @@ Local play uses written testimony and room hints. On Cloud Run, the game uses it
 - Copy `.env.example` to `.env.local` and enter the account and federation IDs. The script checks the Google account ID before deployment. Model overrides are optional.
 - Grant `roles/run.builder` to the project’s build service account. The deployer needs permission to enable APIs, inspect and act as the runtime account, deploy from source and make the service public.
 
+Each deployment removes the three provider API key references from the new revision. It leaves the secrets and their IAM grants intact.
+
 Cloud Run targets one instance across the service. Temporary overlap can increase the combined AI request budget.
 
 ---

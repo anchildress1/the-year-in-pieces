@@ -1,4 +1,4 @@
-import { expect, test, vi } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 import type { RequestEvent } from "@sveltejs/kit";
 import { POST as guide } from "../src/routes/api/caretaker/+server";
 import { POST as interview } from "../src/routes/api/witness/+server";
@@ -7,40 +7,28 @@ import { POST as verdict } from "../src/routes/api/verdict/+server";
 const env = vi.hoisted(() => ({
   CLOUD_RUN_PROJECT: "fixture",
   GEMINI_MODEL: "guide",
-  ANTHROPIC_ORGANIZATION_ID: "fixture",
-  ANTHROPIC_WORKSPACE_ID: "fixture",
-  ANTHROPIC_FEDERATION_RULE_ID: "fixture",
-  ANTHROPIC_SERVICE_ACCOUNT_ID: "fixture",
-  ANTHROPIC_MODEL: "witness",
-  OPENAI_IDENTITY_PROVIDER_ID: "",
-  OPENAI_SERVICE_ACCOUNT_ID: "",
-  OPENAI_MODEL: "offline",
+  ANTHROPIC_ORGANIZATION_ID: "organization",
+  ANTHROPIC_WORKSPACE_ID: "workspace",
+  ANTHROPIC_FEDERATION_RULE_ID: "rule",
+  ANTHROPIC_SERVICE_ACCOUNT_ID: "claude-account",
+  ANTHROPIC_MODEL: "claude-model",
+  OPENAI_IDENTITY_PROVIDER_ID: "identity-provider",
+  OPENAI_SERVICE_ACCOUNT_ID: "codex-account",
+  OPENAI_MODEL: "codex-model",
 }));
 
-const workloadTargets = vi.hoisted(() => [] as unknown[]);
-const nextToken = vi.hoisted(() => vi.fn(async () => "scoped-token"));
+const nextToken = vi.hoisted(() =>
+  vi.fn(async ({ provider }: { provider: string }) => provider + "-token"),
+);
 
-vi.mock("$app/env/private", () => ({
-  get CLOUD_RUN_PROJECT() {
-    return env.CLOUD_RUN_PROJECT;
-  },
-  GEMINI_MODEL: env.GEMINI_MODEL,
-  ANTHROPIC_ORGANIZATION_ID: env.ANTHROPIC_ORGANIZATION_ID,
-  ANTHROPIC_WORKSPACE_ID: env.ANTHROPIC_WORKSPACE_ID,
-  ANTHROPIC_FEDERATION_RULE_ID: env.ANTHROPIC_FEDERATION_RULE_ID,
-  ANTHROPIC_SERVICE_ACCOUNT_ID: env.ANTHROPIC_SERVICE_ACCOUNT_ID,
-  ANTHROPIC_MODEL: env.ANTHROPIC_MODEL,
-  OPENAI_IDENTITY_PROVIDER_ID: env.OPENAI_IDENTITY_PROVIDER_ID,
-  OPENAI_SERVICE_ACCOUNT_ID: env.OPENAI_SERVICE_ACCOUNT_ID,
-  OPENAI_MODEL: env.OPENAI_MODEL,
-}));
-
+vi.mock("$app/env/private", () => env);
 vi.mock("../src/lib/server/workload", () => ({
-  workloadToken: (target: unknown) => {
-    workloadTargets.push(target);
-    return () => nextToken();
-  },
+  workloadToken: (target: { provider: string }) => () => nextToken(target),
 }));
+
+beforeEach(() => {
+  nextToken.mockClear();
+});
 
 function event<T extends RequestEvent>(
   body: unknown,
@@ -75,9 +63,10 @@ test("the guide gets the conversation and only the evidence the player found", a
   expect(String(fetch.mock.calls[0][0])).toBe(
     "https://aiplatform.googleapis.com/v1/projects/fixture/locations/global/publishers/google/models/guide:generateContent",
   );
+  expect(nextToken).toHaveBeenCalledExactlyOnceWith({ provider: "Gemini" });
   expect(
     new Headers(fetch.mock.calls[0][1]?.headers).get("authorization"),
-  ).toBe("Bearer scoped-token");
+  ).toBe("Bearer Gemini-token");
   const { contents } = JSON.parse(String(fetch.mock.calls[0][1]?.body));
   expect(contents[0]).toEqual({
     role: "user",
@@ -106,7 +95,7 @@ test("invalid visits never reach the provider", async () => {
   expect(fetch).not.toHaveBeenCalled();
 });
 
-test("only a configured witness can answer and only with their own record", async () => {
+test("Claude answers with its own federated identity", async () => {
   const call = { witness: "Claude", question: "What changed?", history: [] };
   const answer = { reply: "The rule changed.", citation: "policy" };
   const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(
@@ -115,21 +104,86 @@ test("only a configured witness can answer and only with their own record", asyn
       content: [{ type: "text", text: JSON.stringify(answer) }],
     }),
   );
-  expect(
-    (await interview(event({ ...call, witness: "Gemini" }, fetch))).status,
-  ).toBe(400);
-  expect(
-    (await interview(event({ ...call, witness: "Codex" }, fetch))).status,
-  ).toBe(503);
   const response = await interview(event(call, fetch));
   expect(response.status).toBe(200);
-  expect(await response.json()).toMatchObject(answer);
+  expect(await response.json()).toEqual({
+    ...answer,
+    model: env.ANTHROPIC_MODEL,
+  });
+  expect(nextToken).toHaveBeenCalledExactlyOnceWith({
+    provider: "Claude",
+    organization_id: env.ANTHROPIC_ORGANIZATION_ID,
+    workspace_id: env.ANTHROPIC_WORKSPACE_ID,
+    federation_rule_id: env.ANTHROPIC_FEDERATION_RULE_ID,
+    service_account_id: env.ANTHROPIC_SERVICE_ACCOUNT_ID,
+  });
   expect(fetch).toHaveBeenCalledOnce();
+  expect(
+    new Headers(fetch.mock.calls[0][1]?.headers).get("authorization"),
+  ).toBe("Bearer Claude-token");
 });
 
-test("a malformed witness request is rejected before a provider is called", async () => {
+test("Codex answers with its own federated identity", async () => {
+  const call = { witness: "Codex", question: "What changed?", history: [] };
+  const answer = { reply: "Check the tier.", citation: "tier" };
+  const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(
+    Response.json({
+      status: "completed",
+      output: [
+        {
+          type: "message",
+          content: [{ type: "output_text", text: JSON.stringify(answer) }],
+        },
+      ],
+    }),
+  );
+  const response = await interview(event(call, fetch));
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual({ ...answer, model: env.OPENAI_MODEL });
+  expect(nextToken).toHaveBeenCalledExactlyOnceWith({
+    provider: "Codex",
+    identity_provider_id: env.OPENAI_IDENTITY_PROVIDER_ID,
+    service_account_id: env.OPENAI_SERVICE_ACCOUNT_ID,
+  });
+  expect(fetch).toHaveBeenCalledOnce();
+  expect(
+    new Headers(fetch.mock.calls[0][1]?.headers).get("authorization"),
+  ).toBe("Bearer Codex-token");
+});
+
+test.each([
+  ["Claude", "ANTHROPIC_ORGANIZATION_ID"],
+  ["Claude", "ANTHROPIC_WORKSPACE_ID"],
+  ["Claude", "ANTHROPIC_FEDERATION_RULE_ID"],
+  ["Claude", "ANTHROPIC_SERVICE_ACCOUNT_ID"],
+  ["Codex", "OPENAI_IDENTITY_PROVIDER_ID"],
+  ["Codex", "OPENAI_SERVICE_ACCOUNT_ID"],
+] as const)("%s stays offline without %s", async (witness, key) => {
   const fetch = vi.fn<typeof globalThis.fetch>();
+  const original = env[key];
+  env[key] = "";
+  try {
+    // Witness identities are configured once at module load.
+    vi.resetModules();
+    const { POST } = await import("../src/routes/api/witness/+server");
+    const response = await POST(
+      event({ witness, question: "Why?", history: [] }, fetch),
+    );
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ error: "This line is offline." });
+    expect(nextToken).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+  } finally {
+    env[key] = original;
+  }
+});
+
+test("invalid interviews never request credentials or contact providers", async () => {
+  const fetch = vi.fn<typeof globalThis.fetch>();
+  const invalid = { witness: "Gemini", question: "Why?", history: [] };
+  expect((await interview(event(invalid, fetch))).status).toBe(400);
   expect((await interview(event(undefined, fetch))).status).toBe(400);
+  expect(nextToken).not.toHaveBeenCalled();
   expect(fetch).not.toHaveBeenCalled();
 });
 
@@ -156,34 +210,20 @@ test("a failed witness call keeps provider details out of the player response", 
   }
 });
 
-test("routes wire only configured provider identities and stay offline outside Cloud Run", async () => {
-  expect(workloadTargets).toEqual([
-    { provider: "Gemini" },
-    {
-      provider: "Claude",
-      organization_id: "fixture",
-      workspace_id: "fixture",
-      federation_rule_id: "fixture",
-      service_account_id: "fixture",
-    },
-  ]);
+test("offline routes never request credentials or contact providers", async () => {
   const fetch = vi.fn<typeof globalThis.fetch>();
+  const project = env.CLOUD_RUN_PROJECT;
   env.CLOUD_RUN_PROJECT = "";
   try {
     expect((await guide(event(visit, fetch))).status).toBe(503);
-    expect(
-      (
-        await interview(
-          event(
-            { witness: "Claude", question: "What changed?", history: [] },
-            fetch,
-          ),
-        )
-      ).status,
-    ).toBe(503);
+    for (const witness of ["Claude", "Codex"]) {
+      const call = { witness, question: "Why?", history: [] };
+      expect((await interview(event(call, fetch))).status).toBe(503);
+    }
+    expect(nextToken).not.toHaveBeenCalled();
     expect(fetch).not.toHaveBeenCalled();
   } finally {
-    env.CLOUD_RUN_PROJECT = "fixture";
+    env.CLOUD_RUN_PROJECT = project;
   }
 });
 
