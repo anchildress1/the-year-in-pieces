@@ -49,7 +49,6 @@ gcloud run deploy "$SERVICE" \
   --project "$PROJECT_ID" \
   --service-account "$RUNTIME_SA" \
   --set-env-vars "$VARS" \
-  --remove-secrets GEMINI_API_KEY,ANTHROPIC_API_KEY,OPENAI_API_KEY \
   --max 1 \
   --allow-unauthenticated \
   --cpu-boost \
