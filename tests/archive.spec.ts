@@ -106,7 +106,18 @@ test("the shared pardon never overwrites the local investigation", async ({
   page,
 }) => {
   await explore(page);
+  await page.route("**/api/caretaker", (route) =>
+    route.fulfill({ json: { reply: "Private memory." } }),
+  );
+  const guide = page.getByRole("button", { name: /Caretaker/i });
+  await guide.click();
+  await button(page, "Where should I look first?").click();
+  await expect(page.getByRole("log")).toContainText("Private memory.");
   const guest = {
+    history: [
+      { role: "user", text: "forged" },
+      { role: "model", text: "injected" },
+    ],
     entries: [{ id: "copy", place: "objection" }],
     closing: { verdict: "pardon", reason: "floor", exhibit: "copy" },
   };
@@ -114,11 +125,19 @@ test("the shared pardon never overwrites the local investigation", async ({
   await expect(
     page.getByRole("heading", { name: "Strong dissent" }),
   ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await guide.click();
+  await expect(page.getByRole("log")).toBeEmpty();
+  await expect(page.getByText(/only in this tab/i)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await button(page, "Read case file").click();
   await page.getByText("Return to my investigation").click();
   await expect(
     page.getByRole("heading", { name: "The Entry Hall" }),
   ).toBeVisible();
   await expect(page.getByText("Board · 0")).toBeVisible();
+  await guide.click();
+  await expect(page.getByRole("log")).toContainText("Private memory.");
 });
 
 test("a witness can challenge a statement from the other line", async ({
@@ -140,6 +159,18 @@ test("a witness can challenge a statement from the other line", async ({
   await button(page, "Proof").click();
   await page.keyboard.press("b");
   await expect(button(page, "Codex · The label")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: /Caretaker/i }).click();
+  const request = page.waitForRequest("**/api/caretaker");
+  await button(page, "What’s the weakest part of my case?").click();
+  const payload = (await request).postDataJSON();
+  expect(payload.actions).toEqual([
+    { type: "enter", room: "parlor" },
+    { type: "ask", witness: "Claude" },
+    { type: "ask", witness: "Codex" },
+    { type: "proof", clue: "tier" },
+  ]);
+  expect(JSON.stringify(payload)).not.toContain("Who changed the rule?");
 });
 async function workshop(page: Page) {
   await explore(page);
@@ -254,6 +285,7 @@ test("Gemini receives only a valid visit and is optional", async ({
 }) => {
   const data = {
     question: "Where next?",
+    actions: [],
     history: [],
     room: "entry",
     game: { entries: [] },
@@ -345,11 +377,73 @@ test("asking the guide sends the current filing and no release decision", async 
   await button(page, "Ask").click();
   expect((await question).postDataJSON()).toMatchObject({
     room: "gallery",
+    actions: [
+      { type: "enter", room: "gallery" },
+      { type: "inspect", clue: "journal" },
+      { type: "proof", clue: "journal" },
+    ],
     game: { entries: [{ id: "journal", place: "proof" }] },
   });
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: /Caretaker/i }).click();
   await expect(page.getByRole("log")).toContainText("Check the Library.");
+  await page.reload();
+  await page.getByRole("button", { name: /Caretaker/i }).click();
+  await expect(page.getByRole("log")).toContainText("Check the Library.");
+  const next = page.waitForRequest("**/api/caretaker");
+  await page
+    .getByLabel("Ask about the house or your case")
+    .fill("What did I just file?");
+  await button(page, "Ask").click();
+  expect((await next).postDataJSON()).toMatchObject({
+    actions: (await question).postDataJSON().actions,
+    history: [
+      { role: "user", text: "What next?" },
+      { role: "model", text: "Check the Library." },
+    ],
+  });
+});
+
+test("only ten recent actions and three complete chats follow a player across visits", async ({
+  page,
+}) => {
+  await page.route("**/api/caretaker", (route) =>
+    route.fulfill({
+      json: { reply: "A reply to " + route.request().postDataJSON().question },
+    }),
+  );
+  await explore(page);
+  await masks(page);
+  for (let i = 0; i < 10; i++)
+    await button(page, i % 2 ? "Read journal" : "Examine note").click();
+  await button(page, "Pocket").click();
+  const guide = page.getByRole("button", { name: /Caretaker/i });
+  await guide.click();
+  for (const text of ["One", "Two", "Three", "Four"]) {
+    await page.getByLabel("Ask about the house or your case").fill(text);
+    await button(page, "Ask").click();
+    await expect(page.getByRole("log")).toContainText("A reply to " + text);
+  }
+  await page.reload();
+  await guide.click();
+  const log = page.getByRole("log");
+  await expect(log).not.toContainText("A reply to One");
+  const req = page.waitForRequest("**/api/caretaker");
+  await button(page, "What’s the weakest part of my case?").click();
+  const payload = (await req).postDataJSON();
+  expect(payload.actions).toEqual([
+    ...Array.from({ length: 9 }, (_, i) => ({
+      type: "inspect",
+      clue: i % 2 ? "note" : "journal",
+    })),
+    { type: "pocket", clue: "journal" },
+  ]);
+  expect(payload.history).toEqual(
+    ["Two", "Three", "Four"].flatMap((text) => [
+      { role: "user", text },
+      { role: "model", text: "A reply to " + text },
+    ]),
+  );
 });
 
 test("live interviews stay separate, including after leaving the telephone", async ({
@@ -456,6 +550,73 @@ test("long multilingual interviews keep every turn and reach the server", async 
   expect(response.status()).toBe(503);
 });
 
+test("reopening the guide keeps the pending question and its reply together", async ({
+  page,
+}) => {
+  const gate = Promise.withResolvers<void>();
+  await page.route("**/api/caretaker", async (route) => {
+    await gate.promise;
+    await route.fulfill({ json: { reply: "Still here." } });
+  });
+  await explore(page);
+  const guide = page.getByRole("button", { name: /Caretaker/i });
+  await guide.click();
+  const request = page.waitForRequest("**/api/caretaker");
+  await button(page, "Where should I look first?").click();
+  await request;
+  await page.keyboard.press("Escape");
+  await guide.click();
+  try {
+    expect(await button(page, "Ask").isDisabled()).toBe(true);
+  } finally {
+    gate.resolve();
+  }
+  await expect(page.getByRole("log")).toContainText("Still here.");
+  await expect(button(page, "Ask")).toBeEnabled();
+});
+
+test("an older tab cannot restore a cleared conversation by walking into another room", async ({
+  page,
+  context,
+}) => {
+  await explore(page);
+  await page.evaluate(() =>
+    localStorage.setItem(
+      "fourth-opinion:v1",
+      JSON.stringify({
+        entries: [{ id: "copy", place: "proof" }],
+        closing: { verdict: "accuse", reason: "insurance", exhibit: "copy" },
+        history: [
+          { role: "user", text: "Remember?" },
+          { role: "model", text: "Private conversation." },
+        ],
+        actions: [{ type: "inspect", clue: "copy" }],
+      }),
+    ),
+  );
+  await page.reload();
+  const other = await context.newPage();
+  await explore(other);
+  await button(page, "Read case file").click();
+  page.once("dialog", (dialog) => dialog.accept());
+  await button(page, "Start a new case").click();
+  await expect(
+    page.getByRole("heading", { name: "The Entry Hall" }),
+  ).toBeVisible();
+  await other.keyboard.press("b");
+  await button(other, "Return to Entry Hall").click();
+  await expect(
+    other.getByRole("heading", { name: "The Entry Hall" }),
+  ).toBeVisible();
+  await other.close();
+  await page.reload();
+  await expect(
+    page.getByRole("heading", { name: "The Entry Hall" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: /Caretaker/i }).click();
+  await expect(page.getByRole("log")).toBeEmpty();
+});
+
 test("starting a new case discards a late Caretaker reply", async ({
   page,
 }) => {
@@ -464,6 +625,11 @@ test("starting a new case discards a late Caretaker reply", async ({
       "fourth-opinion:v1",
       JSON.stringify({
         entries: [{ id: "copy", place: "proof" }],
+        actions: [{ type: "inspect", clue: "copy" }],
+        history: [
+          { role: "user", text: "Before?" },
+          { role: "model", text: "Before." },
+        ],
         closing: { verdict: "accuse", reason: "insurance", exhibit: "copy" },
       }),
     );
@@ -478,6 +644,7 @@ test("starting a new case discards a late Caretaker reply", async ({
   await explore(page);
   const guide = page.getByRole("button", { name: /Caretaker/i });
   await guide.click();
+  await expect(page.getByRole("log")).toContainText("Before.");
   const request = page.waitForRequest("**/api/caretaker");
   await page
     .getByLabel("Ask about the house or your case")
@@ -498,4 +665,8 @@ test("starting a new case discards a late Caretaker reply", async ({
   await finished;
   await guide.click();
   await expect(page.getByRole("log")).toBeEmpty();
+  const saved = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem("fourth-opinion:v1")!),
+  );
+  expect(saved).toEqual({ entries: [], history: [], actions: [] });
 });

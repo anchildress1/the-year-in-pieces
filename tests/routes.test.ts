@@ -54,6 +54,11 @@ function event<T extends RequestEvent>(
 const visit = {
   question: "Where next?",
   room: "gallery",
+  actions: [
+    { type: "enter", room: "gallery" },
+    { type: "inspect", clue: "note" },
+    { type: "proof", clue: "note" },
+  ],
   game: { entries: [{ id: "note", place: "proof" }] },
   history: [
     { role: "user", text: " What is this? " },
@@ -64,12 +69,24 @@ const visit = {
 test("the guide gets the conversation and only the evidence the player found", async () => {
   const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(
     Response.json({
-      candidates: [{ content: { parts: [{ text: "Check the journal." }] } }],
+      candidates: [
+        {
+          content: {
+            parts: [
+              {
+                text: "Check the journal. Why trust the masks? Third sentence.",
+              },
+            ],
+          },
+        },
+      ],
     }),
   );
   const response = await guide(event(visit, fetch));
   expect(response.status).toBe(200);
-  expect(await response.json()).toMatchObject({ reply: "Check the journal." });
+  expect(await response.json()).toMatchObject({
+    reply: "Check the journal. Why trust the masks?",
+  });
   expect(String(fetch.mock.calls[0][0])).toBe(
     "https://aiplatform.googleapis.com/v1/projects/fixture/locations/global/publishers/google/models/guide:generateContent",
   );
@@ -82,10 +99,33 @@ test("the guide gets the conversation and only the evidence the player found", a
     role: "user",
     parts: [{ text: "What is this?" }],
   });
-  const { state } = JSON.parse(contents[2].parts[0].text);
+  expect(contents[1]).toEqual({ role: "model", parts: [{ text: "A note." }] });
+  expect(contents[2].role).toBe("user");
+  expect(contents[2].parts[1]).toEqual({ text: visit.question });
+  const state = JSON.parse(contents[2].parts[0].text);
+  expect(state.actions).toEqual(visit.actions);
   expect(state.evidence).toHaveLength(1);
   expect(state.evidence[0]).toMatchObject({ place: "proof" });
   expect(state.verdict).toBeUndefined();
+});
+
+test("the guide can discuss a repeatedly inspected clue before it is filed", async () => {
+  const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(
+    Response.json({
+      candidates: [{ content: { parts: [{ text: "Again?" }] } }],
+    }),
+  );
+  const actions = Array(10).fill({ type: "inspect", clue: "journal" });
+  const response = await guide(
+    event({ ...visit, actions, history: [], game: { entries: [] } }, fetch),
+  );
+  expect(response.status).toBe(200);
+  const { contents } = JSON.parse(String(fetch.mock.calls[0][1]?.body));
+  const state = JSON.parse(contents[0].parts[0].text);
+  expect(state.actions).toEqual(actions);
+  expect(state.evidence).toMatchObject([
+    { id: "journal", place: "unfiled", title: "The casting journal" },
+  ]);
 });
 
 test("invalid visits never reach the provider", async () => {
@@ -97,6 +137,16 @@ test("invalid visits never reach the provider", async () => {
     { ...visit, history: [user] },
     { ...visit, history: [user, null] },
     { ...visit, room: "unknown" },
+    { ...visit, actions: [null] },
+    { ...visit, actions: Array(11).fill(visit.actions[0]) },
+    { ...visit, actions: [{ type: "enter", room: "constructor" }] },
+    { ...visit, actions: [{ type: "inspect", clue: "invented" }] },
+    {
+      ...visit,
+      actions: [{ type: "ask", witness: "Claude", question: "private" }],
+    },
+    { ...visit, actions: [{ type: "ask", witness: "Gemini" }] },
+    { ...visit, actions: [{ type: "erase", clue: "note" }] },
     { ...visit, nearby: 123 },
     { ...visit, question: "  " },
   ]) {

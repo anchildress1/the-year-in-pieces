@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Remember } from "./caretaker";
   import { exhibits, type ExhibitRoom, type ClueId } from "./clues";
   import type { Case, Place } from "./case";
   import Finding from "./Finding.svelte";
@@ -6,10 +7,12 @@
   let {
     room,
     game,
+    remember,
     place,
   }: {
     room: ExhibitRoom;
     game: Case;
+    remember: Remember;
     place: (id: ClueId, where: Place) => void;
   } = $props();
 
@@ -20,6 +23,11 @@
   let first = $state(false);
   let second = $state(false);
   const both = $derived(first && second);
+
+  function inspect(clue: ClueId) {
+    found = clue;
+    remember({ type: "inspect", clue });
+  }
 </script>
 
 <div class="split">
@@ -38,8 +46,8 @@
     {/if}
     {#if room === "gallery"}
       <div class="actions">
-        <button onclick={() => (found = "note")}>Examine note</button>
-        <button onclick={() => (found = "journal")}>Read journal</button>
+        <button onclick={() => inspect("note")}>Examine note</button>
+        <button onclick={() => inspect("journal")}>Read journal</button>
         <button
           aria-pressed={exchanged}
           onclick={() => (exchanged = !exchanged)}
@@ -63,7 +71,7 @@
         {#if !lifted}<button onclick={() => (lifted = true)}>
             Overlay the amendment
           </button>
-        {:else}<button onclick={() => (found = "rule")}>
+        {:else}<button onclick={() => inspect("rule")}>
             Check what survived
           </button>{/if}
       {:else if room === "library"}
@@ -74,7 +82,7 @@
             The combined prompt is missing one line. How should it handle
             uncertainty?
           </p>
-          <button onclick={() => (found = "copy")}>
+          <button onclick={() => inspect("copy")}>
             Restore the line and rerun
           </button>{/if}
       {:else if room === "cellar"}
@@ -84,7 +92,7 @@
         {:else if !first}<button onclick={() => (first = true)}>
             Switch to Flash-Lite
           </button>
-        {:else}<button onclick={() => (found = "reel")}>
+        {:else}<button onclick={() => inspect("reel")}>
             Run the marked reel
           </button>{/if}
       {:else if room === "workshop"}
@@ -104,7 +112,7 @@
             In later analysis, three readings run independently. Their
             differences carry information.
           </p>{/if}
-        {#if both}<button onclick={() => (found = "recording")}>
+        {#if both}<button onclick={() => inspect("recording")}>
             Compare recordings
           </button>{/if}
       {:else if room === "back"}
@@ -118,7 +126,7 @@
         </div>
         {#if first}<p>200 commits · feed stopped at 140 lines</p>{/if}
         {#if second}<p>20,000 commits · feed stopped at 140 lines</p>{/if}
-        {#if both}<button onclick={() => (found = "invoice")}>
+        {#if both}<button onclick={() => inspect("invoice")}>
             Inspect the stop
           </button>{/if}
       {/if}

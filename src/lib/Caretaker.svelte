@@ -1,26 +1,24 @@
 <script lang="ts">
-  import { onDestroy } from "svelte";
   import {
     CHAT_LENGTH,
     QUESTION_LENGTH,
     caretakerCue,
     type CaretakerContext,
-    type CaretakerTurn,
+    type CaretakerAction,
+    type CaretakerChat,
   } from "./caretaker";
   import { readJsonObject } from "./validation";
 
   let {
     visit,
-    history = $bindable(),
-  }: { visit: CaretakerContext; history: CaretakerTurn[] } = $props();
+    chat = $bindable(),
+    saves,
+  }: {
+    visit: CaretakerContext & { actions: CaretakerAction[] };
+    chat: CaretakerChat;
+    saves: boolean;
+  } = $props();
   let question = $state("");
-  let pending = $state(false);
-  let message = $state("");
-  let mounted = true;
-  onDestroy(() => {
-    mounted = false;
-  });
-
   const suggestion = $derived(
     visit.game.entries.length
       ? "What’s the weakest part of my case?"
@@ -29,10 +27,12 @@
 
   async function ask(text: string) {
     const prompt = text.trim();
-    if (!prompt || pending) return;
-    const conversation = history;
-    pending = true;
-    message = "";
+    if (!prompt || chat.pending) return;
+    // Closing the panel keeps this chat. A restart creates a different one.
+    const conversation = chat;
+    const history = conversation.history;
+    conversation.pending = true;
+    conversation.message = "";
     question = prompt;
 
     try {
@@ -47,29 +47,24 @@
         typeof result?.reply !== "string" ||
         !result.reply.trim()
       ) {
-        if (mounted) {
-          message =
-            typeof result?.error === "string" && result.error.trim()
-              ? result.error
-              : "The Caretaker couldn’t answer just now. Try again.";
-        }
+        conversation.message =
+          typeof result?.error === "string" && result.error.trim()
+            ? result.error
+            : "The Caretaker couldn’t answer just now. Try again.";
         return;
       }
 
-      // A restart or a newer reply replaces the conversation while this request is in flight.
-      if (history !== conversation) return;
-      history = [
+      conversation.history = [
         ...history,
         { role: "user" as const, text: prompt },
         { role: "model" as const, text: result.reply.trim() },
       ].slice(-CHAT_LENGTH);
-      if (mounted) question = "";
+      question = "";
     } catch {
-      if (mounted) {
-        message = "The Caretaker couldn’t answer just now. Try again.";
-      }
+      conversation.message =
+        "The Caretaker couldn’t answer just now. Try again.";
     } finally {
-      if (mounted) pending = false;
+      conversation.pending = false;
     }
   }
 </script>
@@ -79,7 +74,7 @@
   <p>{caretakerCue(visit)}</p>
   <div id="caretaker-chat">
     <div class="conversation" role="log" aria-label="Caretaker conversation">
-      {#each history as turn, index (index)}
+      {#each chat.history as turn, index (index)}
         <p class={{ "user-turn": turn.role === "user" }}>
           <strong>{turn.role === "user" ? "You" : "Caretaker"}</strong>
           {turn.text}
@@ -89,7 +84,7 @@
     <button
       class="caretaker-suggestion"
       type="button"
-      disabled={pending}
+      disabled={chat.pending}
       onclick={() => ask(suggestion)}
     >
       {suggestion}
@@ -109,16 +104,21 @@
           maxlength={QUESTION_LENGTH}
           required
         />
-        <button type="submit" disabled={pending}>Ask</button>
+        <button type="submit" disabled={chat.pending}>Ask</button>
       </div>
     </form>
-    {#if pending}<p class="caretaker-status" role="status">
+    {#if chat.pending}<p class="caretaker-status" role="status">
         The Caretaker is thinking…
       </p>{/if}
-    {#if message}<p class="caretaker-status" role="alert">{message}</p>{/if}
+    {#if chat.message}<p class="caretaker-status" role="alert">
+        {chat.message}
+      </p>{/if}
     <p class="model-credit">
-      Ask sends your question, recent conversation and case to Gemini when
-      configured.
+      {saves
+        ? "Your browser saves the last three exchanges and ten actions with your case."
+        : "Your recent exchanges and actions stay only in this tab between questions."}
+      When connected, Ask sends Gemini your question, case, last three exchanges and
+      ten recent actions.
     </p>
   </div>
 </section>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Remember } from "./caretaker";
   import { clues, type ClueId } from "./clues";
   import { filed, type Case, type Closing, type Place } from "./case";
   import Finding from "./Finding.svelte";
@@ -8,6 +9,7 @@
     game,
     atHall,
     goHome,
+    remember,
     place,
     seal,
     readFile,
@@ -15,6 +17,7 @@
     game: Case;
     atHall: boolean;
     goHome: () => void;
+    remember: Remember;
     place: (id: ClueId, where: Place) => void;
     seal: (closing: Closing) => void;
     readFile: () => void;
@@ -30,6 +33,8 @@
   let closing = $state(false);
 
   function select(id: ClueId) {
+    if (id !== selection && id !== compare)
+      remember({ type: "inspect", clue: id });
     if (!selection || selection === id) {
       selection = selection ? undefined : id;
       compare = undefined;

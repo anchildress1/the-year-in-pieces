@@ -14,7 +14,13 @@
   import { charge, clues, type ClueId } from "../lib/clues";
   import { arrive, nearbyTarget } from "../lib/exploration";
   import { doorDestination, roomNames, type RoomName } from "../lib/mansion";
-  import { caretakerCue, type CaretakerTurn } from "../lib/caretaker";
+  import {
+    ACTION_LIMIT,
+    caretakerCue,
+    decodeLocalSave,
+    type CaretakerAction,
+    newChat,
+  } from "../lib/caretaker";
   import { newInterviews } from "../lib/interviews";
   import Exploration from "../lib/Exploration.svelte";
   import Board from "../lib/Board.svelte";
@@ -34,12 +40,15 @@
   let shared = $state(false);
   let storageAvailable = $state(true);
   let interviews = $state(newInterviews());
-  let history = $state<CaretakerTurn[]>([]);
+  let chat = $state(newChat());
+  let lastSave: string | null = null;
+  let actions = $state<CaretakerAction[]>([]);
   let voice = $state(false);
   let record = $state<string>();
   const visit = $derived({
     room,
     game,
+    actions,
     nearby: nearbyTarget(pose, room)?.label,
   });
   const cue = $derived(notice || caretakerCue(visit));
@@ -54,7 +63,13 @@
       showFile();
     } else {
       try {
-        game = decodeCase(localStorage.getItem(saveKey)) ?? { entries: [] };
+        lastSave = localStorage.getItem(saveKey);
+        const saved = decodeLocalSave(lastSave);
+        if (saved) {
+          game = saved.game;
+          actions = saved.actions;
+          chat = newChat(saved.history);
+        }
         record = spotifyShare(
           localStorage.getItem("workshop:spotify") ?? "",
         )?.url;
@@ -75,7 +90,15 @@
   $effect(() => {
     if (!ready || shared || !storageAvailable) return;
     try {
-      localStorage.setItem(saveKey, JSON.stringify(game));
+      // A stale tab must not resurrect a conversation erased in another tab.
+      if (localStorage.getItem(saveKey) !== lastSave) {
+        storageAvailable = false;
+        notice =
+          "Another tab changed the case. Reload to use that save. Changes here stay in this tab.";
+        return;
+      }
+      lastSave = JSON.stringify({ ...game, actions, history: chat.history });
+      localStorage.setItem(saveKey, lastSave);
       if (record) localStorage.setItem("workshop:spotify", record);
       else localStorage.removeItem("workshop:spotify");
     } catch {
@@ -90,6 +113,9 @@
       window.speechSynthesis.speak(new SpeechSynthesisUtterance(cue));
   });
 
+  function remember(action: CaretakerAction) {
+    actions = [...actions, action].slice(-ACTION_LIMIT);
+  }
   function dismiss() {
     panel = undefined;
     focus = undefined;
@@ -98,6 +124,7 @@
     dismiss();
     notice = "";
     pose = arrive(to, to === "entry" ? undefined : room);
+    if (ready && room !== to) remember({ type: "enter", room: to });
     room = to;
   }
   function interact(id: string) {
@@ -114,7 +141,10 @@
     }
   }
   function place(id: ClueId, where: Place) {
-    game = placeClue(game, id, where);
+    const next = placeClue(game, id, where);
+    if (next === game) return;
+    game = next;
+    remember({ type: where, clue: id });
     notice =
       clues[id].title +
       (where === "pocket"
@@ -134,9 +164,10 @@
   function restart() {
     if (!confirm("Erase this local case and begin again?")) return;
     game = { entries: [] };
-    history = [];
+    chat = newChat();
     interviews = newInterviews();
     travel("entry");
+    actions = [];
   }
   function shortcut(event: KeyboardEvent) {
     if (event.repeat || event.ctrlKey || event.altKey || event.metaKey) return;
@@ -210,6 +241,7 @@
         {game}
         {place}
         {seal}
+        {remember}
         atHall={room === "entry"}
         goHome={() => {
           travel("entry");
@@ -218,12 +250,20 @@
         readFile={showFile}
       />
     {:else if panel === "inspection" && focus}
-      <Inspection bind:interviews {room} {focus} {game} {place} bind:record />
+      <Inspection
+        bind:interviews
+        {remember}
+        {room}
+        {focus}
+        {game}
+        {place}
+        bind:record
+      />
     {:else if panel === "guide"}
       <button aria-pressed={voice} onclick={() => (voice = !voice)}>
         {voice ? "Silence guide" : "Hear the guide"}
       </button>
-      <Caretaker {visit} bind:history />
+      <Caretaker {visit} bind:chat saves={storageAvailable && !shared} />
     {:else if panel === "file" && game.closing}
       <CaseFile {game} closing={game.closing} {shared} {restart} />
     {/if}

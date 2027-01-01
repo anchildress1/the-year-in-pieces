@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Remember } from "./caretaker";
   import { onDestroy } from "svelte";
   import { clues, type ClueId } from "./clues";
   import { filed, type Case, type Place } from "./case";
@@ -18,10 +19,12 @@
 
   let {
     game,
+    remember,
     place,
     interviews = $bindable(),
   }: {
     game: Case;
+    remember: Remember;
     place: (id: ClueId, where: Place) => void;
     interviews: Interviews;
   } = $props();
@@ -93,6 +96,7 @@
     pending = true;
     error = "";
     const witness = line;
+    remember({ type: "ask", witness });
     const call: InterviewRequest = {
       witness,
       question: text.trim(),

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Remember } from "./caretaker";
   import { finds } from "./archive";
   import { hasExhibit, type ClueId } from "./clues";
   import { packetsIn, type RoomName } from "./mansion";
@@ -11,6 +12,7 @@
     room,
     focus,
     game,
+    remember,
     place,
     interviews = $bindable(),
     record = $bindable(),
@@ -18,6 +20,7 @@
     room: RoomName;
     focus: string;
     game: Case;
+    remember: Remember;
     place: (id: ClueId, where: Place) => void;
     interviews: Interviews;
     record?: string;
@@ -32,9 +35,9 @@
 </script>
 
 {#if focus === "phone"}
-  <Witness bind:interviews {game} {place} />
+  <Witness {remember} bind:interviews {game} {place} />
 {:else if featured && hasExhibit(room)}
-  <Examine {room} {game} {place} />
+  <Examine {remember} {room} {game} {place} />
   <details>
     <summary>Browse the accompanying archive · {items.length}</summary><Archive
       {items}
