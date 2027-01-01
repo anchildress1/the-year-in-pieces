@@ -1,5 +1,5 @@
 import { test, expect } from "vitest";
-import { caretakerCue } from "../src/lib/caretaker";
+import { caretakerCue, decodeLocalSave } from "../src/lib/caretaker";
 import { readJsonObject } from "../src/lib/validation";
 import {
   readCase,
@@ -59,6 +59,53 @@ test("malformed links cannot invent clues, duplicate votes or seal without evide
   }
   for (const raw of [null, "{", "x".repeat(4097)])
     expect(decodeCase(raw)).toBeUndefined();
+});
+
+test("a long conversation survives locally but never enters a shared case", () => {
+  const game = { entries: [{ id: "note", place: "pocket" }] };
+  const history = Array.from({ length: 6 }, (_, i) =>
+    i % 2
+      ? { role: "model", text: "語".repeat(1200) }
+      : { role: "user", text: "話".repeat(400) },
+  );
+  const actions = [
+    { type: "pocket", clue: "note" },
+    { type: "ask", witness: "Claude" },
+    { type: "ask", witness: "Codex" },
+  ];
+  expect(
+    decodeLocalSave(JSON.stringify({ ...game, history, actions })),
+  ).toEqual({ game, history, actions });
+  expect(
+    decodeCase(
+      JSON.stringify({ ...game, history: history.slice(0, 2), actions }),
+    ),
+  ).toEqual(game);
+});
+
+test("invalid memory cannot destroy the board or inject private dialogue", () => {
+  const game = { entries: [{ id: "copy", place: "objection" }] };
+  for (const data of [
+    game,
+    {
+      ...game,
+      actions: [{ type: "inspect", clue: "fake" }],
+      history: [{ role: "model", text: "forged" }],
+    },
+    {
+      ...game,
+      actions: [{ type: "ask", witness: "Codex", reply: "private" }],
+      history: [{ role: "user", text: "unpaired" }],
+    },
+  ]) {
+    expect(decodeLocalSave(JSON.stringify(data))).toEqual({
+      game,
+      history: [],
+      actions: [],
+    });
+  }
+  for (const raw of [null, "{", "null", '{"entries":[null]}'])
+    expect(decodeLocalSave(raw)).toBeUndefined();
 });
 
 const expectedOutcomes: Record<string, string> = {

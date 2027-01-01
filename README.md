@@ -160,8 +160,8 @@ Cloud Run targets one instance across the service. Temporary overlap can increas
 
 - **Authentication** uses short-lived tokens held in server memory. No provider API keys are required.
 - **Spending:** Each server process allows 50 requests per minute per provider across all players. Set a spending limit with each provider too.
-- **What providers receive:** The Caretaker gets your question, recent guide dialogue, room and case context. Each witness gets the question, recent exchanges on that line, its own records and anything you present. A challenge passes the selected statement to the other provider.
-- **What stays local:** Chat stays out of saves and shared links. Your Spotify link stays in local browser storage, and loading it connects to Spotify.
+- **What providers receive:** Asking the Caretaker sends Gemini your question, the last three exchanges, the last ten actions, your room and the evidence you pocketed or filed. Actions identify the witness you asked, without the question or reply. Each witness gets the question, recent exchanges on that line, its own records and anything you present. A challenge passes the selected statement to the other provider.
+- **What stays local:** The browser saves up to three Caretaker exchanges and ten actions with your case. Starting a new case clears both. If another tab changes the save, reload to resume it. Witness conversations stay in the tab. Shared links contain only the board and verdict. Your Spotify link stays in local browser storage, and loading it connects to Spotify.
 
 ---
 

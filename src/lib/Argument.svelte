@@ -59,7 +59,7 @@
     class="gold"
     disabled={!exhibit || !reason || !verdict}
     onclick={() => {
-      if (verdict && exhibit && reason) seal({ verdict, exhibit, reason });
+      if (verdict && exhibit && reason) seal({ verdict, reason, exhibit });
     }}
   >
     Seal verdict
